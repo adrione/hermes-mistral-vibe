@@ -17,40 +17,36 @@ log = logging.getLogger("agent.vibe_acp")
 _MODEL_NAME = re.compile(r"[A-Za-z0-9._:/-]{1,80}")
 _AFFINITY = re.compile(r"[0-9a-f]{64}")
 OFFERED_LIMIT = 32
+# Vibe 3.2.7's standard thinking levels (vibe/config_values.py:12) in Hermes' words, in Hermes' ladder order: Vibe's
+# `off` is Hermes' `none`. A declaration lists its words in this order.
+HERMES_LEVELS = {"off": "none", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}
+# The five levels Vibe 3.2.7 gives a model whose catalog entry does not narrow them (vibe/config_values.py:20-26).
+# They say nothing about the model, so they declare nothing.
+DEFAULT_LEVELS = frozenset({"off", "low", "medium", "high", "max"})
 # The reasoning words the client passes to Vibe's extension (r13b B9); any other value is not sent.
 REASONING_WORDS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 
-def offered_models(session, disabled=None):
-    """The models a Vibe session offers, as new {"id": str, "label": str} dicts in Vibe's order.
-
-    Only the first configOptions item whose id or category is "model" is read, and entries are
-    read only while fewer than OFFERED_LIMIT rows are kept, so an entry past the limit is never
-    touched. An entry is kept when it is a dict, disabled(entry) is false (when disabled is
-    given), its value is a str that fully matches _MODEL_NAME and was not kept before. The label
-    is the entry's name when that is a str of 1 to 80 printable ASCII characters (space to ~)
-    equal to name.strip(), otherwise the id. Pure: it never raises on JSON-shaped input, never
-    changes it and keeps no state between calls.
-    """
+def _kept_entries(session, disabled):
+    """(entry, id, label) for each model entry offered_models keeps, in Vibe's order, by offered_models' rules."""
     if not isinstance(session, dict):
-        return []
+        return
     config_options = session.get("configOptions")
     if not isinstance(config_options, list):
-        return []
+        return
     option = None
     for item in config_options:
         if isinstance(item, dict) and "model" in (item.get("id"), item.get("category")):
             option = item
             break
     if option is None:
-        return []
+        return
     options = option.get("options")
     if not isinstance(options, list):
-        return []
-    rows = []
+        return
     kept = set()
     for entry in options:
-        if len(rows) >= OFFERED_LIMIT:
+        if len(kept) >= OFFERED_LIMIT:
             break
         if not isinstance(entry, dict):
             continue
@@ -65,8 +61,42 @@ def offered_models(session, disabled=None):
         if (isinstance(name, str) and 1 <= len(name) <= 80 and name == name.strip()
                 and all(" " <= char <= "~" for char in name)):
             label = name
-        rows.append({"id": value, "label": label})
-    return rows
+        yield entry, value, label
+
+
+def offered_models(session, disabled=None):
+    """The models a Vibe session offers, as new {"id": str, "label": str} dicts in Vibe's order.
+
+    Only the first configOptions item whose id or category is "model" is read, and entries are
+    read only while fewer than OFFERED_LIMIT rows are kept, so an entry past the limit is never
+    touched. An entry is kept when it is a dict, disabled(entry) is false (when disabled is
+    given), its value is a str that fully matches _MODEL_NAME and was not kept before. The label
+    is the entry's name when that is a str of 1 to 80 printable ASCII characters (space to ~)
+    equal to name.strip(), otherwise the id. Pure: it never raises on JSON-shaped input, never
+    changes it and keeps no state between calls.
+    """
+    return [{"id": value, "label": label} for _entry, value, label in _kept_entries(session, disabled)]
+
+
+def offered_levels(session, disabled=None):
+    """The reasoning levels Vibe announces for the models offered_models keeps, as a new {id: levels} dict.
+
+    A model's levels come from its entry's `_meta.thinking_levels`, which Vibe 3.2.7 sends for every model
+    (vibe/acp/utils.py:239). They count only when that is a list of 1 to 6 distinct strs, each a key of
+    HERMES_LEVELS, whose set is not DEFAULT_LEVELS; levels is then the tuple of their Hermes words in
+    HERMES_LEVELS' order. Any other model is left out: its levels are not known. Same entries, same order and
+    same limit as offered_models; pure, it never raises on JSON-shaped input and never changes it.
+    """
+    result = {}
+    for entry, value, _label in _kept_entries(session, disabled):
+        meta = entry.get("_meta")
+        levels = meta.get("thinking_levels") if isinstance(meta, dict) else None
+        if (not isinstance(levels, list) or not 1 <= len(levels) <= len(HERMES_LEVELS)
+                or not all(isinstance(level, str) and level in HERMES_LEVELS for level in levels)
+                or len(set(levels)) != len(levels) or set(levels) == DEFAULT_LEVELS):
+            continue
+        result[value] = tuple(word for level, word in HERMES_LEVELS.items() if level in levels)
+    return result
 
 
 def repair_launcher(command, default):

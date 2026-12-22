@@ -55,6 +55,12 @@ REAL7_ROWS = [
 REAL7_IDS = [row["id"] for row in REAL7_ROWS]
 REAL7_NOTES = {row["id"]: row["label"] for row in REAL7_ROWS}
 REAL7_PICKER = [{"id": row["id"], "label": row["label"], "note": row["label"]} for row in REAL7_ROWS]
+# What _discover returns for the REAL7 answer: each row with the levels Vibe announces, in Hermes' words.
+REAL7_LEVELS = {"mistral-large-4-0": ("low", "medium", "high"), "mistral-5-0-flash": ("low", "high", "max"),
+                "mistral-5-0-nano": ("low", "high", "max"), "mistral-medium-latest": ("none", "high"),
+                "zai-glm-5-3": ("low", "high", "max"), "zai-glm-5-3-flash": ("low", "high", "max"),
+                "deepseek-v4-1-flash-1017": ("none", "low", "high", "max")}
+REAL7_DISCOVERED = tuple(dict(row, levels=REAL7_LEVELS[row["id"]]) for row in REAL7_ROWS)
 K7 = {"mistral-large-4-0": 400000, "mistral-5-0-flash": 400000, "mistral-5-0-nano": 400000,
       "mistral-medium-latest": 262144, "zai-glm-5-3": 400000, "zai-glm-5-3-flash": 400000,
       "deepseek-v4-1-flash-1017": 400000}
@@ -455,10 +461,12 @@ class ProfileShapeTest(CatalogCase):
         overridden = {name for name, value in vars(plugin.MistralACPProfile).items()
                       if callable(value) and not name.startswith("__") and hasattr(ProviderProfile, name)}
         self.assertEqual(overridden, {"create_client", "get_model_context_length", "discover_models",
-                                      "fetch_models", "invalidate_catalog_cache", "build_api_kwargs_extras"})
-        kept = ("picker_catalog", "static_models", "catalog_credential_files", "model_capabilities",
-                "live_context_length")
-        self.assertEqual(len(kept), 5)
+                                      "fetch_models", "invalidate_catalog_cache", "build_api_kwargs_extras",
+                                      "supported_reasoning_efforts"})
+        # model_capabilities is a property of the profile since the levels review (its declared levels).
+        self.assertIs(type(vars(plugin.MistralACPProfile)["model_capabilities"]), property)
+        kept = ("picker_catalog", "static_models", "catalog_credential_files", "live_context_length")
+        self.assertEqual(len(kept), 4)
         for name in kept:
             with self.subTest(name=name):
                 self.assertNotIn(name, vars(plugin.MistralACPProfile))
@@ -498,7 +506,8 @@ class ProfileShapeTest(CatalogCase):
                                     "signup_url", "env_vars", "base_url", "auth_type", "process_command",
                                     "process_args", "login_args", "supports_health_check", "supports_vision",
                                     "supports_streaming", "fallback_models", "model_aliases",
-                                    "classify_api_error"})
+                                    "classify_api_error", "setup_reasoning_efforts"})
+        self.assertIs(REGISTERED.setup_reasoning_efforts, plugin.setup_levels)
         values = {keyword.arg: keyword.value for keyword in calls[0].keywords}
         self.assertEqual(ast.literal_eval(values["fallback_models"]), ("mistral-large-4-0",))
         self.assertEqual(ast.literal_eval(values["model_aliases"]), {})
@@ -605,7 +614,7 @@ class DiscoverTest(FakeAgentCase):
                 self.attached.append(function)
 
         cases = [
-            ("real7", tuple(REAL7_ROWS)),
+            ("real7", REAL7_DISCOVERED),
             ("default-only", None),
             ("error", None),
             ("exit", None),
@@ -681,11 +690,12 @@ class DiscoverTest(FakeAgentCase):
                 {"id": "model", "currentValue": "mistral-large-4-0", "options": options}]}
 
         cases = [
-            (answer(REAL7_OPTIONS), tuple(REAL7_ROWS)),
+            (answer(REAL7_OPTIONS), REAL7_DISCOVERED),
             (answer(REAL7_OPTIONS[:1]), None),
             (answer([REAL7_OPTIONS[0], REAL7_OPTIONS[0]]), None),
             (answer(REAL7_OPTIONS[1:2]),
-             ({"id": "mistral-5-0-flash", "label": "Mistral 5 Flash (Preview)"},)),
+             ({"id": "mistral-5-0-flash", "label": "Mistral 5 Flash (Preview)",
+               "levels": ("low", "high", "max")},)),
             (answer([]), None),
             ({"sessionId": "s-1", "configOptions": []}, None),
             (RuntimeError("Mistral Vibe ACP process exited early: KEYMARK-stderr"), None),
@@ -754,7 +764,7 @@ class DiscoverTest(FakeAgentCase):
         env_patcher.start()
         self.addCleanup(env_patcher.stop)
         record = self.use_agent("real7", "--hermes-native")
-        self.assertEqual(plugin._discover(), tuple(REAL7_ROWS))
+        self.assertEqual(plugin._discover(), REAL7_DISCOVERED)
         self.assert_gone(record)
         client = profile.create_client(acp_cwd=str(self.tmp / "ws"))
         self.addCleanup(client.close)

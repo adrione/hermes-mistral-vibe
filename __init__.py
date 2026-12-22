@@ -149,11 +149,13 @@ _client = _native.client_class(VibeTransport, _STREAM, _load_sibling('live_strea
 
 
 def _discover():
-    """The models one short Vibe session offers, as a tuple of `offered_models` rows, or None.
+    """The models one short Vibe session offers, as a tuple of new {"id", "label", "levels"} rows, or None.
 
     Builds the plugin's own transport, opens one ACP session within DISCOVERY_TIMEOUT (initialize then
     session/new only; this sends no request of its own) and reads the model list of the session/new
-    answer. The process is ended before this returns, on success, error and timeout. _STREAM is None
+    answer: `id` and `label` as `offered_models` gives them, `levels` the tuple `offered_levels` gives for
+    the id, or None when Vibe announces no levels the plugin can declare for that model. The process is
+    ended before this returns, on success, error and timeout. _STREAM is None
     while it runs, so a discovery never attaches its process to a live stream, and the caller's value is
     back afterwards. Any exception, an empty result, or the one built-in default model Vibe offers
     without a catalog give None. Nothing holding an id, a label, an error text or stderr is logged: at
@@ -164,6 +166,7 @@ def _discover():
         transport = VibeTransport()
         with transport._session(DISCOVERY_TIMEOUT, allow_file_requests=False) as (session, _request):
             rows = _native.offered_models(session, transport.model_entry_disabled)
+            levels = _native.offered_levels(session, transport.model_entry_disabled)
     except Exception as exc:
         _native.log.debug('Vibe model discovery failed (%s)', type(exc).__name__)
         return None
@@ -171,7 +174,42 @@ def _discover():
         _STREAM.reset(token)
     if not rows or (len(rows) == 1 and rows[0]['id'] == VIBE_DEFAULT_MODEL):
         return None
-    return tuple(rows)
+    return tuple(dict(row, levels=levels.get(row['id'])) for row in rows)
+
+
+def _announced_levels():
+    """{model id: levels} for the rows of the launch home's memo entry whose `levels` is a non-empty tuple, else {}.
+
+    The entry is read whatever its age, without the discovery lock, so this never waits for a discovery and
+    never starts one. {} when the home is None or unreadable (hosted, foreign-profile and unbound multiplex
+    scopes: the same rule as a turn), when there is no entry or its result is None, and on any exception.
+    """
+    try:
+        home = _native._pool_home()
+        entry = _DISCOVERED.get(home) if home is not None else None
+        rows = entry[1] if entry is not None else None
+        if not rows:
+            return {}
+        return {row['id']: row['levels'] for row in rows
+                if isinstance(row.get('levels'), tuple) and row['levels']}
+    except Exception:
+        return {}
+
+
+def declared_levels(model):
+    """The reasoning levels the plugin declares for `model`, a tuple of Hermes' words, or None when not known."""
+    if not isinstance(model, str):
+        return None
+    return _announced_levels().get(model)
+
+
+def setup_levels(model):
+    """The levels `hermes model` offers for `model`: its declared levels without `none` (that picker always adds
+    its own Disable reasoning row), () when that leaves none, None when the levels are not known."""
+    levels = declared_levels(model)
+    if levels is None:
+        return None
+    return tuple(level for level in levels if level != 'none')
 
 
 class MistralACPProfile(ProviderProfile):
@@ -201,6 +239,21 @@ class MistralACPProfile(ProviderProfile):
         if isinstance(effort, str) and effort in REASONING_EFFORTS:
             return {}, {'reasoning_effort': effort}
         return {}, {}
+
+    @property
+    def model_capabilities(self):
+        """Hermes' per-model declarations: {model: {"reasoning_efforts": [levels]}} for each model whose levels
+        are declared (declared_levels), a new dict on every read; nothing else is declared."""
+        return {model: {'reasoning_efforts': list(levels)} for model, levels in _announced_levels().items()}
+
+    @model_capabilities.setter
+    def model_capabilities(self, value):
+        """ProviderProfile's __init__ assigns the field here; the declarations follow the discovery, so the value
+        is not kept."""
+
+    def supported_reasoning_efforts(self, model):
+        """Hermes' per-model reasoning levels hook: declared_levels(model), from the memo only, so it never blocks."""
+        return declared_levels(model)
 
     def get_model_context_length(self, model):
         if isinstance(model, str):
@@ -268,4 +321,5 @@ register_provider(MistralACPProfile(
     fallback_models=('mistral-large-4-0',),
     model_aliases={},
     classify_api_error=classify_vibe_error,
+    setup_reasoning_efforts=setup_levels,
 ))

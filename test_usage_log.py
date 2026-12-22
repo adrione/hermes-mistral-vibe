@@ -81,8 +81,9 @@ PROTOCOL = """To see which figure native mode moves on your own account, follow 
 
 With Vibe 3.2.7 the plugin does not read the budget itself, so note both figures yourself."""
 # r14 (J5): the section of the r14 README with OLD_PARAGRAPH in place of PROTOCOL (its first paragraph and one
-# sentence now quote Mistral's two pages).
-OLD_SECTION_SHA256 = "4b54b8f8b4909e003e57f9b9b11d7744453447861e8ff85db4ad113a6ccfb889"
+# sentence now quote Mistral's two pages); since the levels review, stock mode's tool calls are refused by
+# Vibe's own approval policy, without a permission request to Hermes.
+OLD_SECTION_SHA256 = "64e26bf09a5fc187555c82f67a428c23213037bef4616a55bd843a755e0ebb07"
 
 
 def line(model="mistral-medium-3.5", mode="nonstream", call_type="main_call", prompt="5", completion="2", cached="0",
