@@ -1,6 +1,6 @@
 name: mistral-acp
 kind: model-provider
-version: "1.1.0"
-description: Local Mistral Vibe ACP with streaming and Hermes-owned tool calls.
+version: "2.0.0"
+description: Mistral Vibe 3.2.7 ACP model provider with streaming and Hermes-owned tool calls.
 author: Thorballer
-requires_hermes: ">=0.23.4"
+requires_hermes: ">=1.0.7"

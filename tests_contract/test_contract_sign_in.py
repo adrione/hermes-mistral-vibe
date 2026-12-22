@@ -6,17 +6,16 @@ import json
 import os
 import queue
 import re
-import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 from test_contract_wire import VibeContractCase
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,8 +62,8 @@ class SignInContractCase(VibeContractCase):
 
     def make_home(self, fake, with_key):
         """Temp folders and the launcher's environment; VIBE_HOME holds the config, and the key only if asked."""
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         self.vibe_home = self.tmp / "vibe-home"
         self.tools = self.tmp / "tools"
         home = self.tmp / "home"
@@ -117,13 +116,13 @@ class SignInContractCase(VibeContractCase):
         env = {**self.make_home(self.fake, with_key=True), **extra_env}
         self.stderr_file = open(self.tmp / "vibe-stderr.log", "wb")
         self.addCleanup(self.stderr_file.close)
-        self.proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), *args], stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
+        self.proc = vibe_process.start([str(ROOT / "vibe-acp-local"), *args], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
         self.deadline = time.monotonic() + 60.0
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self.read_stdout, daemon=True)
         self.reader.start()
-        self.addCleanup(self.stop_vibe)
+        self.addCleanup(self.stop_vibe, self.proc, self.reader)
         self.next_id = 0
         self.notifications = []
 

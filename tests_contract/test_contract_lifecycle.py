@@ -1,14 +1,13 @@
-"""r8: warm sessions closed at the end of each lease and warm processes recycled, on the real launcher and Vibe 2.24.5
+"""r8: warm sessions closed at the end of each lease and warm processes recycled, on the real launcher and Vibe 3.2.7
 against the fake (brief criteria 1 to 4, tests L6 and L7)."""
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 import warm_session
 from test_contract_wire import VibeContractCase
 
@@ -33,18 +32,8 @@ browser_auth_api_base_url = "{base}"
 
 
 def end_process(proc):
-    """Close stdin, terminate, wait 2 s, kill: no launcher outlives its test."""
-    try:
-        proc.stdin.close()
-    except OSError:
-        pass
-    if proc.poll() is None:
-        proc.terminate()
-    try:
-        proc.wait(2)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
+    """End the launcher's whole process group (vibe_process.stop): no launcher outlives its test."""
+    vibe_process.stop(proc)
 
 
 class Owner:
@@ -63,9 +52,9 @@ class Owner:
         self.released = []
 
     def _spawn(self):
-        proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                                errors="replace", bufsize=1, cwd=self._acp_cwd, env=self.env)
+        proc = vibe_process.start([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                  errors="replace", bufsize=1, cwd=self._acp_cwd, env=self.env)
         self.spawned.append(proc)
         self.case.addCleanup(end_process, proc)
         return proc
@@ -88,8 +77,8 @@ class ContractLifecycleTest(VibeContractCase):
         """The fake, temp HOME and VIBE_HOME with the test key and the fake's config, and an Owner for the pool."""
         self.fake = fake_mistral.FakeMistral("text")
         self.addCleanup(self.fake.stop)
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         vibe_home = self.tmp / "vibe-home"
         tools = self.tmp / "tools"
         home = self.tmp / "home"

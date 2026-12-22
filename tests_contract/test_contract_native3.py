@@ -8,17 +8,16 @@ per-test config; the config is written before Vibe starts and cannot be rewritte
 """
 import json
 import queue
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 from test_contract_wire import VibeContractCase
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,8 +58,8 @@ class ContractNative3Test(VibeContractCase):
         """VibeContractCase.start's steps, writing this test's `config_text` instead of the module CONFIG."""
         self.fake = fake_mistral.FakeMistral(scenario)
         self.addCleanup(self.fake.stop)
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         vibe_home = self.tmp / "vibe-home"
         tools = self.tmp / "tools"
         home = self.tmp / "home"
@@ -75,13 +74,13 @@ class ContractNative3Test(VibeContractCase):
                "VIBE_TEST_DISABLE_KEYRING": "1", "MISTRAL_ACP_VIBE_TOOL_DIR": str(tools)}
         self.stderr_file = open(self.tmp / "vibe-stderr.log", "wb")
         self.addCleanup(self.stderr_file.close)
-        self.proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
+        self.proc = vibe_process.start([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
         self.deadline = time.monotonic() + PROCESS_LIMIT
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self.read_stdout, daemon=True)
         self.reader.start()
-        self.addCleanup(self.stop_vibe)
+        self.addCleanup(self.stop_vibe, self.proc, self.reader)
         self.next_id = 0
         self.notifications = []
 

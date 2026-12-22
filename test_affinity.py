@@ -346,7 +346,7 @@ class AffinityTest(AffinityBase):
         start = lines.index("## Security, privacy and compatibility")
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
         bullets = [line for line in lines[start + 1:end] if line.startswith("- ")]
-        self.assertEqual(len(bullets), 4)
+        self.assertEqual(len(bullets), 5)
         third = bullets[2]
         self.assertTrue(third.startswith("- Warm workers are reused only"), third)
         self.assertIn("fresh ACP session", third)

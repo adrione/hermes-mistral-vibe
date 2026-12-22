@@ -26,20 +26,22 @@ FRESH_HOMES = [
     'mkdir "$HERMES_HOME" "$VIBE_HOME"',
 ]
 HERMES_TARGET = f'test "$(git -C "$GITHUB_WORKSPACE/hermes-agent" rev-parse HEAD)" = {HERMES_COMMIT}'
+# The test job's Vibe venv, beside the plugin checkout: inside it, the tests that walk the tree would read it too.
+VENV = "$GITHUB_WORKSPACE/venv-vibe"
 TEST_GATES = [
-    "PYTHONPATH=$GITHUB_WORKSPACE/hermes-agent .venv-vibe/bin/python -B -m unittest discover -s . -p 'test_*.py' -v",
+    f"PYTHONPATH=$GITHUB_WORKSPACE/hermes-agent {VENV}/bin/python -B -m unittest discover -s . -p 'test_*.py' -v",
     "PYTHONPATH=$GITHUB_WORKSPACE/hermes-agent $GITHUB_WORKSPACE/hermes-agent/.venv/bin/python -B -m unittest"
     " discover -s . -p 'test_*.py' -v",
-    "PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent .venv-vibe/bin/python -B -m unittest discover -s tests_vibe"
+    f"PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent {VENV}/bin/python -B -m unittest discover -s tests_vibe"
     " -p 'test_*.py' -v",
     "PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent $GITHUB_WORKSPACE/hermes-agent/.venv/bin/python -B -m unittest"
     " discover -s tests_hermes -p 'test_*.py' -v",
-    "PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent .venv-vibe/bin/python -B -m unittest discover -s tests_contract"
+    f"PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent {VENV}/bin/python -B -m unittest discover -s tests_contract"
     " -p 'test_*.py' -v",
 ]
 LINT = [
-    ".venv-vibe/bin/python -m pip install ruff==0.17.1",
-    ".venv-vibe/bin/ruff check --isolated --no-cache --select E4,E7,E9,F --target-version py311 .",
+    f"{VENV}/bin/python -m pip install ruff==0.17.1",
+    f"{VENV}/bin/ruff check --isolated --no-cache --select E4,E7,E9,F --target-version py311 .",
 ]
 SH_SYNTAX = "/bin/sh -n vibe-acp-local"
 README_LINES = FRESH_HOMES[1:] + [
@@ -129,8 +131,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(steps[3]["uses"].split("@")[0], "astral-sh/setup-uv")
         self.assertEqual(steps[4].get("working-directory"), "plugin")
         self.assertEqual(run_lines(steps[4]), [
-            "python3.12 -m venv .venv-vibe",
-            ".venv-vibe/bin/python -m pip install --require-hashes -r ci/requirements-vibe.txt",
+            f"python3.12 -m venv {VENV}",
+            f"{VENV}/bin/python -m pip install --require-hashes -r ci/requirements-vibe.txt",
         ])
         self.assertNotIn("working-directory", steps[5])
         self.assertEqual(run_lines(steps[5]), ["uv sync --frozen --no-dev --python 3.14 --directory hermes-agent"])
@@ -163,9 +165,24 @@ class WorkflowTest(unittest.TestCase):
             'T="$(mktemp -d)"',
             'mkdir "$T/tools" "$T/vibe-home"',
             'ln -s "$PWD/.venv-latest" "$T/tools/mistral-vibe"',
-            'MISTRAL_ACP_VIBE_TOOL_DIR="$T/tools" VIBE_HOME="$T/vibe-home" VIBE_TEST_DISABLE_KEYRING=1 ./vibe-acp-local --doctor',
+            'MISTRAL_ACP_VIBE_TOOL_DIR="$T/tools" VIBE_HOME="$T/vibe-home" VIBE_TEST_DISABLE_KEYRING=1 ./vibe-acp-local'
+            ' --doctor > "$T/doctor.txt" || true',
+            'cat "$T/doctor.txt"',
+            "grep -q '^OK   internals: ' \"$T/doctor.txt\"",
         ])
         self.assertEqual(len(steps), 4)
+
+    def test_venv_paths(self):
+        """No run line names `.venv-vibe`; the two venvs are the test job's beside the checkout and the nightly's."""
+        text, data = load()
+        self.assertNotIn(".venv-vibe", text)
+        lines = [(name, line) for name, job in data["jobs"].items() for step in job.get("steps", [])
+                 for line in run_lines(step)]
+        self.assertGreater(len(lines), 0)
+        self.assertEqual([line for _, line in lines if ".venv-vibe" in line], [])
+        self.assertEqual([(name, line) for name, line in lines if " -m venv " in line],
+                         [("test", f"python3.12 -m venv {VENV}"),
+                          ("nightly-latest-vibe", "python3.12 -m venv .venv-latest")])
 
     def test_requirements_copy(self):
         self.assertEqual(hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest(), REQUIREMENTS_SHA256)

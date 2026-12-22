@@ -4,10 +4,8 @@
 import http.client
 import inspect
 import json
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from contextvars import ContextVar
 from pathlib import Path
@@ -17,6 +15,7 @@ from unittest.mock import patch
 import fake_mistral
 import live_stream
 import native_provider
+import vibe_process
 import warm_session
 from agent import portal_tags
 from test_contract_wire import VibeContractCase
@@ -53,18 +52,8 @@ browser_auth_api_base_url = "{base}"
 
 
 def end_process(proc):
-    """Close stdin, terminate, wait 2 s, kill: no launcher outlives its test."""
-    try:
-        proc.stdin.close()
-    except OSError:
-        pass
-    if proc.poll() is None:
-        proc.terminate()
-    try:
-        proc.wait(2)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
+    """End the launcher's whole process group (vibe_process.stop): no launcher outlives its test."""
+    vibe_process.stop(proc)
 
 
 class ContractUsageTest(VibeContractCase):
@@ -105,8 +94,8 @@ class ContractUsageLineTest(VibeContractCase):
     def make_client(self):
         self.fake = fake_mistral.FakeMistral("text", usage=DETAILS)
         self.addCleanup(self.fake.stop)
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         vibe_home = self.tmp / "vibe-home"
         tools = self.tmp / "tools"
         home = self.tmp / "home"
@@ -134,9 +123,9 @@ class ContractUsageLineTest(VibeContractCase):
                 self._acp_cwd = acp_cwd
 
             def _spawn(self):
-                proc = subprocess.Popen([self._acp_command, *self._acp_args], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                                        errors="replace", bufsize=1, cwd=self._acp_cwd, env=env)
+                proc = vibe_process.start([self._acp_command, *self._acp_args], stdin=subprocess.PIPE,
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                          errors="replace", bufsize=1, cwd=self._acp_cwd, env=env)
                 case.spawned.append(proc)
                 case.addCleanup(end_process, proc)
                 return proc

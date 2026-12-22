@@ -7,17 +7,16 @@ VIBE_HOME are temporary folders. One fake server and one Vibe process per test.
 import http.client
 import json
 import queue
-import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
@@ -68,8 +67,8 @@ class VibeContractCase(unittest.TestCase):
     def start(self, scenario):
         self.fake = fake_mistral.FakeMistral(scenario)
         self.addCleanup(self.fake.stop)
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         vibe_home = self.tmp / "vibe-home"
         tools = self.tmp / "tools"
         home = self.tmp / "home"
@@ -83,13 +82,13 @@ class VibeContractCase(unittest.TestCase):
                "VIBE_TEST_DISABLE_KEYRING": "1", "MISTRAL_ACP_VIBE_TOOL_DIR": str(tools)}
         self.stderr_file = open(self.tmp / "vibe-stderr.log", "wb")
         self.addCleanup(self.stderr_file.close)
-        self.proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
+        self.proc = vibe_process.start([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
         self.deadline = time.monotonic() + PROCESS_LIMIT
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self.read_stdout, daemon=True)
         self.reader.start()
-        self.addCleanup(self.stop_vibe)
+        self.addCleanup(self.stop_vibe, self.proc, self.reader)
         self.next_id = 0
         self.notifications = []
 
@@ -98,21 +97,14 @@ class VibeContractCase(unittest.TestCase):
             self.lines.put(raw)
         self.lines.put(None)
 
-    def stop_vibe(self):
-        """Close stdin, terminate, wait 2 s, kill."""
-        try:
-            self.proc.stdin.close()
-        except OSError:
-            pass
-        if self.proc.poll() is None:
-            self.proc.terminate()
-        try:
-            self.proc.wait(2)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-            self.proc.wait()
-        self.reader.join(5)
-        self.proc.stdout.close()
+    def stop_vibe(self, proc=None, reader=None):
+        """End the whole process group of a launcher, the last one started unless given (vibe_process.stop), then
+        join its reader and close its stdout. Each start's cleanup passes the launcher and reader it started."""
+        proc = self.proc if proc is None else proc
+        reader = self.reader if reader is None else reader
+        vibe_process.stop(proc)
+        reader.join(5)
+        proc.stdout.close()
 
     def call(self, method, params, limit=CALL_LIMIT):
         """Send one ACP request; return (answer, seconds). Notifications seen meanwhile go to self.notifications."""

@@ -95,7 +95,7 @@ if __name__ == "__main__":
 
 
 class DoctorLiveWheelTest(unittest.TestCase):
-    """The real Vibe 2.24.5 wheel, reached through the launcher."""
+    """The real Vibe 3.2.7 wheel, reached through the launcher."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

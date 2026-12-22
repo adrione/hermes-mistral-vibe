@@ -7,15 +7,15 @@ it as its sign-in. HTTP_PROXY, HTTPS_PROXY and ALL_PROXY name a local recorder t
 connection and answers 403: no request of Vibe leaves the machine.
 """
 import os
-import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+
+import vibe_process
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
@@ -103,8 +103,8 @@ class SignOutContractCase(unittest.TestCase):
     """Helpers: throwaway folders, signed-in Vibe homes, the launcher run with a whole environment. No tests."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         self.home = self.tmp / "home"
         self.cwd = self.tmp / "cwd"
         self.home.mkdir()

@@ -354,7 +354,7 @@ class EnvAllowlistTest(unittest.TestCase):
                 end = index
                 break
         bullets = [line for line in lines[start:end] if line.startswith("- ")]
-        self.assertEqual(len(bullets), 4)
+        self.assertEqual(len(bullets), 5)
         first = bullets[0]
         self.assertTrue(first.startswith("- Each request is sent over stdio to an installed Vibe subprocess."))
         needles = [f"`{name}`" for name in ALLOWLIST] + [

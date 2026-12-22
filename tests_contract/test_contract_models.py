@@ -1,22 +1,22 @@
 """r10 contract tests: the models Vibe 3.2.7 offers and the MISTRAL_ACP_VIBE_TOOL_DIR variable, on the real
 launcher and the real wheel against the local fake (brief criteria 1, 2 and 6, tests C1 and C2).
 
-They run under the Python that has mistral-vibe 3.2.7 installed (the contract gate). C1 uses the stock contract
-start (UV_TOOL_DIR); C2 points MISTRAL_ACP_VIBE_TOOL_DIR at the tools folder and UV_TOOL_DIR at an empty one.
+They run under the Python that has mistral-vibe 3.2.7 installed (the contract gate). C1 uses VibeContractCase.start,
+which names the tools folder in MISTRAL_ACP_VIBE_TOOL_DIR; C2 does the same and also points UV_TOOL_DIR at an empty
+folder, which the launcher never reads.
 """
 import ast
 import os
 import queue
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 from test_contract_wire import VibeContractCase
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,8 +69,8 @@ class ModelsContractCase(VibeContractCase):
 
     def make_home(self, fake):
         """Temp folders and the launcher's environment; the fake's base URL goes into the Vibe config."""
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         self.vibe_home = self.tmp / "vibe-home"
         self.tools = self.tmp / "tools"
         self.empty_tools = self.tmp / "empty-tools"
@@ -88,13 +88,13 @@ class ModelsContractCase(VibeContractCase):
         """Start the launcher with `args` and the whole environment `env`; the fake is already running."""
         self.stderr_file = open(self.tmp / "vibe-stderr.log", "wb")
         self.addCleanup(self.stderr_file.close)
-        self.proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), *args], stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
+        self.proc = vibe_process.start([str(ROOT / "vibe-acp-local"), *args], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
         self.deadline = time.monotonic() + 60.0
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self.read_stdout, daemon=True)
         self.reader.start()
-        self.addCleanup(self.stop_vibe)
+        self.addCleanup(self.stop_vibe, self.proc, self.reader)
         self.next_id = 0
         self.notifications = []
 

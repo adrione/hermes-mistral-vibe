@@ -54,6 +54,9 @@ HEADINGS = [
     "## Errors",
     "## Development",
 ]
+SESSION_FOLDERS = ("- Vibe 3.2.7 keeps a small folder for every turn under `logs/session/plugins/data/` in its "
+                   "`VIBE_HOME` (a few kilobytes each) and does not remove it. You can delete that `data` folder "
+                   "while Hermes is stopped.")
 
 
 class ReadmeForkTest(unittest.TestCase):
@@ -104,6 +107,14 @@ class ReadmeForkTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertNotIn(text, about)
         self.assertTrue(about.isascii())
+
+    def test_session_folders_bullet(self):
+        section = self.section("## Security, privacy and compatibility").split("\n")
+        bullets = [line for line in section if line.startswith("- ")]
+        self.assertEqual(len(bullets), 5)
+        self.assertEqual(bullets[-1], SESSION_FOLDERS)
+        self.assertEqual(section[-2:], [SESSION_FOLDERS, ""])
+        self.assertEqual(self.text.count(SESSION_FOLDERS), 1)
 
 
 if __name__ == "__main__":

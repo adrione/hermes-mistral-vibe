@@ -10,13 +10,13 @@ import queue
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 import fake_mistral
+import vibe_process
 from test_contract_wire import CONFIG, OK_RESULT, VibeContractCase
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,8 +35,8 @@ class OwnHomeContractCase(VibeContractCase):
     def setUp(self):
         self.fake = fake_mistral.FakeMistral("text")
         self.addCleanup(self.fake.stop)
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = vibe_process.temp_folder()
+        self.addCleanup(vibe_process.remove, self.tmp)
         self.home = self.tmp / "home"
         self.cwd = self.tmp / "cwd"
         self.home.mkdir()
@@ -85,13 +85,13 @@ class OwnHomeContractCase(VibeContractCase):
         """Start the launcher in turn mode (--hermes-native) with the whole environment `env`."""
         self.stderr_file = open(self.tmp / "vibe-stderr.log", "wb")
         self.addCleanup(self.stderr_file.close)
-        self.proc = subprocess.Popen([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
+        self.proc = vibe_process.start([str(ROOT / "vibe-acp-local"), "--hermes-native"], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=self.stderr_file, cwd=self.cwd, env=env)
         self.deadline = time.monotonic() + 60.0
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self.read_stdout, daemon=True)
         self.reader.start()
-        self.addCleanup(self.stop_vibe)
+        self.addCleanup(self.stop_vibe, self.proc, self.reader)
         self.next_id = 0
         self.notifications = []
 

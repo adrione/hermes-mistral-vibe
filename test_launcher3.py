@@ -461,9 +461,10 @@ class Launcher3Test(SignInCase):
         self.assertIn("      - name: Vibe venv (hashed Vibe 3.2.7)\n", workflow)
         self.assertIn("      - name: Contract tests (real Vibe 3.2.7, local fake Mistral server)\n", workflow)
         self.assertNotIn("2.24.5", workflow)
-        # e52a1b5's bytes with only the two step names changed (N14); __init__.py changed again in r12.
+        # The whole workflow, with the test job's Vibe venv beside the checkout and the nightly step judged on
+        # the doctor's internals line; __init__.py changed again in r12.
         expected = {
-            ".github/workflows/ci.yml": "ba0f589a9a51bc281ae3a2ff4fc462be0d85f7e5c097d2fb85b3c71c8e973659",
+            ".github/workflows/ci.yml": "d339fb82fc97c5cc763abb377fec7934d1b86f9a6faf1bb0fdb5974c768bb95f",
         }
         self.assertEqual(len(expected), 1)
         for rel, digest in expected.items():

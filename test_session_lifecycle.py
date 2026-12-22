@@ -25,8 +25,9 @@ NEW_SENTENCES = ('Each turn gets a fresh ACP session on a warm process, and the 
                  'turn, so no conversation state carries between turns and the prompt prefix stays byte-identical for '
                  'server-side caching. A warm process is replaced after 500 turns.')
 # sha256 of the `## Security, privacy and compatibility` section (heading to the line before the next `## `, joined
-# by "\n") once the sentence above is changed, and of its third bullet before the change (86865f8).
-SECTION_AFTER = 'f5f3aee57361edae9b556bb3ac080509c0c828c1460917311c20406e7af89321'
+# by "\n") once the sentence above is changed and the bullet on Vibe's per-turn folders is added, and of its
+# third bullet before the change (86865f8).
+SECTION_AFTER = '7f81fa9da1d1d13b25fb9c1484687cf43ab51a10782d184b94c2a166f5d52712'
 THIRD_BEFORE = '2f2feb5c5acf2184a571f78ca0d00d1ae2715c5ab2d8ac341d185bc433e7b878'
 
 
@@ -674,7 +675,7 @@ class RecycleTest(LifecycleCase):
         start = lines.index('## Security, privacy and compatibility')
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith('## '))
         bullets = [line for line in lines[start + 1:end] if line.startswith('- ')]
-        self.assertEqual(len(bullets), 4)
+        self.assertEqual(len(bullets), 5)
         third = bullets[2]
         self.assertEqual(third.count(NEW_SENTENCES), 1)
         self.assertNotIn(OLD_SENTENCE, third)
