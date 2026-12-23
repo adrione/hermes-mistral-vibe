@@ -17,14 +17,14 @@ from pathlib import Path
 
 import fake_mistral
 import vibe_process
-from test_contract_wire import CONFIG, OK_RESULT, VibeContractCase
+from test_contract_wire import CONFIG, OK_RESULT, VibeContractCase, installed_vibe
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY_A = "KEYMARK-home-a-not-a-real-provider-key"
 KEY_B = "KEYMARK-home-b-not-a-real-provider-key"
 KEY = "KEYMARK-not-a-real-provider-key"
 PYTHON_PREFIX = "OK   vibe-python: "
-CHECKS_OK = ["OK   vibe-version: 3.2.7 (validated)", "OK   internals: 22 of 22 present"]
+INTERNALS_OK = "OK   internals: 22 of 22 present"
 SIGNED_IN = "OK   sign-in: authenticated (vibe_home_env_file)"
 SIGNED_OUT = "FAIL sign-in: not authenticated"
 
@@ -73,7 +73,7 @@ class OwnHomeContractCase(VibeContractCase):
         self.assertEqual(lines[:2], [f"check uv-tool-dir: {tools}", f"check vibe-home: {shown}"])
         self.assertTrue(lines[2].startswith(PYTHON_PREFIX))
         self.assertEqual(os.path.realpath(lines[2][len(PYTHON_PREFIX):]), os.path.realpath(sys.executable))
-        self.assertEqual(lines[3:5], CHECKS_OK)
+        self.assertEqual(lines[3:5], [f"OK   vibe-version: {installed_vibe(self)} (validated)", INTERNALS_OK])
         self.assertEqual(lines[5], last)
         self.assertEqual(result.returncode, 0 if last.startswith("OK") else 1)
         self.assertTrue(result.stdout.endswith("\n"))

@@ -62,11 +62,11 @@ SAFE_ENV = {
     "VIBE_TOKEN_STORE": "file", "VIBE_TEST_DISABLE_KEYRING": "1",
 }
 REFUSED_2245 = (
-    "Mistral Vibe 2.24.5 is not validated with this plugin (validated: 3.2.7). "
+    "Mistral Vibe 2.24.5 is not validated with this plugin (validated: 3.2.7, 3.2.8). "
     "Install 3.2.7, or set MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1 to try it."
 )
 WARNING_2245 = (
-    "Warning: Mistral Vibe 2.24.5 is not validated with this plugin (validated: 3.2.7); "
+    "Warning: Mistral Vibe 2.24.5 is not validated with this plugin (validated: 3.2.7, 3.2.8); "
     "running because MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1."
 )
 # The allowlisted variables of the start environment, with values the launch must keep unchanged.
@@ -264,7 +264,7 @@ class EnvAllowlistTest(unittest.TestCase):
                 self.assertIsInstance(run.error, SystemExit)
                 self.assertEqual(
                     str(run.error),
-                    f"Mistral Vibe is not installed for this Python ({sys.executable}). Validated: 3.2.7.",
+                    f"Mistral Vibe is not installed for this Python ({sys.executable}). Validated: 3.2.7, 3.2.8.",
                 )
                 self.assertEqual(run.env, START)
                 self.assertEqual(run.stderr, "")
@@ -282,7 +282,7 @@ class EnvAllowlistTest(unittest.TestCase):
                 self.assertEqual(
                     str(run.error),
                     "Mistral Vibe 3.2.7 lacks internals this plugin needs: "
-                    "mistralai_vibe_local_harness.protocol:RustMessage (validated: 3.2.7).",
+                    "mistralai_vibe_local_harness.protocol:RustMessage (validated: 3.2.7, 3.2.8).",
                 )
                 self.assertEqual(run.env, START)
                 self.assertEqual(run.stderr, "")
@@ -295,14 +295,14 @@ class EnvAllowlistTest(unittest.TestCase):
             self.assertEqual(
                 str(run.error),
                 "Mistral Vibe 2.24.5 lacks internals this plugin needs: "
-                "mistralai_vibe_local_harness.protocol:RustMessage (validated: 3.2.7).",
+                "mistralai_vibe_local_harness.protocol:RustMessage (validated: 3.2.7, 3.2.8).",
             )
             self.assertEqual(run.env, env)
             self.assertEqual(run.stderr, "")
 
     def test_every_path_to_vibe_is_filtered(self):
         argvs = [[], ["--hermes-native"]] + [[flag] for flag in INFO_FLAGS] + [["--hermes-native", "--help"]]
-        for installed in ("3.2.7", "2.24.5"):
+        for installed in ("3.2.7", "3.2.8", "2.24.5"):
             start = {**START, ALLOW: "1"} if installed == "2.24.5" else START
             expected = {**EXPECTED, ALLOW: "1"} if installed == "2.24.5" else EXPECTED
             for argv in argvs:

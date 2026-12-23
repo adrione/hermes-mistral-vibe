@@ -16,12 +16,13 @@ import unittest
 from pathlib import Path
 
 import vibe_process
+from test_contract_wire import installed_vibe
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
 OTHER = "KEYMARK-other-home-not-a-real-key"
 PYTHON_PREFIX = "OK   vibe-python: "
-CHECKS_OK = ["OK   vibe-version: 3.2.7 (validated)", "OK   internals: 22 of 22 present"]
+INTERNALS_OK = "OK   internals: 22 of 22 present"
 CONFIG = "enable_update_checks = false\nenable_telemetry = false\n"
 SKIPPED = {"logs", "vibehistory", "crash-reports"}
 OTHER_PROVIDER_CONFIG = CONFIG + """active_model = "other-model"
@@ -39,6 +40,7 @@ alias = "other-model"
 """
 MAKE_BUNDLE = r'''import asyncio
 import time
+from importlib.metadata import version
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr
@@ -47,7 +49,14 @@ from vibe.setup.auth._auth_mechanism import AuthMechanism, write_persisted_auth_
 from vibe.setup.auth._oidc_config import OidcConfig
 from vibe.setup.auth._oidc_credentials import OidcCredentialStore, OidcTokens
 
-config = OidcConfig.from_env(require_flag=False)
+# Vibe 3.2.8 no longer has from_env's require_flag keyword (nor reads VIBE_CLI_OIDC_ENABLED).
+installed = version("mistral-vibe")
+if installed == "3.2.7":
+    config = OidcConfig.from_env(require_flag=False)
+elif installed == "3.2.8":
+    config = OidcConfig.from_env()
+else:
+    raise SystemExit("Mistral Vibe " + installed + " is not validated")
 tokens = OidcTokens(issuer=config.issuer, client_id=config.client_id, audience=config.audience,
                     subject="fake-subject", access_token=SecretStr("KEYMARK-access-not-real"),
                     refresh_token=SecretStr("KEYMARK-refresh-not-real"), id_token=SecretStr("KEYMARK-id-not-real"),
@@ -159,7 +168,7 @@ class SignOutContractCase(unittest.TestCase):
                                      f"check vibe-home: {shown}"])
         self.assertTrue(lines[2].startswith(PYTHON_PREFIX))
         self.assertEqual(os.path.realpath(lines[2][len(PYTHON_PREFIX):]), os.path.realpath(sys.executable))
-        self.assertEqual(lines[3:5], CHECKS_OK)
+        self.assertEqual(lines[3:5], [f"OK   vibe-version: {installed_vibe(self)} (validated)", INTERNALS_OK])
         self.assertEqual(lines[5], last)
         self.assertEqual(result.returncode, code)
         self.assertTrue(result.stdout.endswith("\n"))

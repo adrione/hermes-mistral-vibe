@@ -9,8 +9,10 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 REQUIREMENTS = ROOT / "ci" / "requirements-vibe.txt"
+REQUIREMENTS_328 = ROOT / "ci" / "requirements-vibe-3.2.8.txt"
 README = ROOT / "README.md"
 REQUIREMENTS_SHA256 = "0185de68b9da672ce062f01f835a3ed56c18cb49369dd20b1fee626ae04f1775"
+REQUIREMENTS_328_SHA256 = "dec91017a91ce566fad086510861c0551fa9e203316531100f25687b75f28f4c"
 HERMES_COMMIT = "364f6582025d4c9c85690e1030924699f175b02d"
 PINS = {
     "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
@@ -117,7 +119,11 @@ class WorkflowTest(unittest.TestCase):
         job = data["jobs"]["test"]
         self.assertEqual(job["if"], "github.event_name != 'schedule'")
         self.assertEqual(job["runs-on"], "${{ matrix.os }}")
-        self.assertEqual(job["strategy"]["matrix"]["os"], ["ubuntu-latest", "macos-latest"])
+        self.assertEqual(job["strategy"]["matrix"], {"include": [
+            {"os": "ubuntu-latest", "vibe": "3.2.7", "lock": "ci/requirements-vibe.txt"},
+            {"os": "macos-latest", "vibe": "3.2.7", "lock": "ci/requirements-vibe.txt"},
+            {"os": "ubuntu-latest", "vibe": "3.2.8", "lock": "ci/requirements-vibe-3.2.8.txt"},
+        ]})
         self.assertEqual(job["timeout-minutes"], 20)
         steps = job["steps"]
         self.assertGreater(len(steps), 6)
@@ -129,10 +135,12 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(steps[2]["uses"].split("@")[0], "actions/setup-python")
         self.assertEqual(steps[2]["with"]["python-version"], "3.12\n3.14\n")
         self.assertEqual(steps[3]["uses"].split("@")[0], "astral-sh/setup-uv")
+        self.assertEqual(steps[4]["name"], "Vibe venv (hashed Vibe ${{ matrix.vibe }})")
         self.assertEqual(steps[4].get("working-directory"), "plugin")
+        self.assertEqual(steps[4]["env"], {"VIBE_LOCK": "${{ matrix.lock }}"})
         self.assertEqual(run_lines(steps[4]), [
             f"python3.12 -m venv {VENV}",
-            f"{VENV}/bin/python -m pip install --require-hashes -r ci/requirements-vibe.txt",
+            f'{VENV}/bin/python -m pip install --require-hashes -r "$VIBE_LOCK"',
         ])
         self.assertNotIn("working-directory", steps[5])
         self.assertEqual(run_lines(steps[5]), ["uv sync --frozen --no-dev --python 3.14 --directory hermes-agent"])
@@ -143,6 +151,9 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(step.get("working-directory"), "plugin")
         expected = [[HERMES_TARGET]] + [FRESH_HOMES + [gate] for gate in TEST_GATES] + [LINT, [SH_SYNTAX]]
         self.assertEqual([run_lines(step) for step in gates], expected)
+        self.assertEqual(gates[5]["name"], "Contract tests (real Vibe ${{ matrix.vibe }}, local fake Mistral server)")
+        # No expression inside a run line: the lock reaches the shell through the step's environment.
+        self.assertEqual([line for step in all_steps(data) for line in run_lines(step) if "${{" in line], [])
 
     def test_nightly_job(self):
         _, data = load()
@@ -186,6 +197,7 @@ class WorkflowTest(unittest.TestCase):
 
     def test_requirements_copy(self):
         self.assertEqual(hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest(), REQUIREMENTS_SHA256)
+        self.assertEqual(hashlib.sha256(REQUIREMENTS_328.read_bytes()).hexdigest(), REQUIREMENTS_328_SHA256)
 
     def test_readme_development_section(self):
         text = README.read_text(encoding="utf-8")

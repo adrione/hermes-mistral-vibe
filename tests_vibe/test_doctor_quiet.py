@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib.metadata import version
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +16,7 @@ import warnings
 
 MARK = "KEYMARK-not-a-real-provider-key"
 SUPPORTED_VERSION = "3.2.7"
-VALIDATED_VERSIONS = (SUPPORTED_VERSION,)
+VALIDATED_VERSIONS = (SUPPORTED_VERSION, "3.2.8")
 REQUIRED_SYMBOLS = ("fake.one:A", "fake.two:B.c", "fake.three:D")
 
 
@@ -40,6 +41,17 @@ def probe_symbols():
         raise RuntimeError(MARK)
     return []
 '''
+
+
+VALIDATED_VIBE = ("3.2.7", "3.2.8")
+
+
+def installed_vibe(test):
+    """The mistral-vibe version of the Python that runs these tests, which is the Vibe the launcher starts here:
+    asserted to be one of the versions the plugin validates, so a test that expects it fails on any other version."""
+    installed = version("mistral-vibe")
+    test.assertIn(installed, VALIDATED_VIBE)
+    return installed
 
 
 class DoctorQuietTest(unittest.TestCase):
@@ -82,7 +94,7 @@ class DoctorQuietTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), [
             f"OK   vibe-python: {sys.executable}",
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "OK   internals: 3 of 3 present",
             "FAIL sign-in: no answer",
         ])
@@ -94,7 +106,7 @@ class DoctorQuietTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), [
             f"OK   vibe-python: {sys.executable}",
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "FAIL internals: internal error (RuntimeError)",
             "SKIP sign-in: Vibe is not usable",
         ])

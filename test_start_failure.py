@@ -174,10 +174,10 @@ class SessionModelRefusalTest(StartFailureCase):
         required = ", ".join(vibe_session_model.REQUIRED_SYMBOLS)
         self.assertEqual(len(vibe_session_model.REQUIRED_SYMBOLS), 22)
         cases = [
-            ("p1", f"Mistral Vibe is not installed for this Python ({sys.executable}). Validated: 3.2.7.\n"),
-            ("p2", "Mistral Vibe 3.2.6 is not validated with this plugin (validated: 3.2.7). Install 3.2.7, or set "
+            ("p1", f"Mistral Vibe is not installed for this Python ({sys.executable}). Validated: 3.2.7, 3.2.8.\n"),
+            ("p2", "Mistral Vibe 3.2.6 is not validated with this plugin (validated: 3.2.7, 3.2.8). Install 3.2.7, or set "
                    "MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1 to try it.\n"),
-            ("p3", f"Mistral Vibe 3.2.7 lacks internals this plugin needs: {required} (validated: 3.2.7).\n"),
+            ("p3", f"Mistral Vibe 3.2.7 lacks internals this plugin needs: {required} (validated: 3.2.7, 3.2.8).\n"),
         ]
         self.assertEqual(len(cases), 3)
         for case, stderr in cases:

@@ -281,9 +281,9 @@ def install(agent_class):
                 name = choice["function"]["name"]
                 if not any(row.function.name == name for row in tool_rows):
                     raise ValueError("Requested tool was not supplied")
-                raise ValueError("Mistral Vibe 3.2.7 cannot force a tool choice")
+                raise ValueError("Mistral Vibe cannot force a tool choice")
             if choice in ("required", "any"):
-                raise ValueError("Mistral Vibe 3.2.7 cannot force a tool choice")
+                raise ValueError("Mistral Vibe cannot force a tool choice")
             if choice not in (None, "auto", "none"):
                 raise ValueError("Unsupported tool choice")
             messages = []

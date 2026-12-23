@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib.metadata import version
 from pathlib import Path
 import warm_session
 
@@ -33,7 +34,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SUPPORTED_VERSION = "3.2.7"
-VALIDATED_VERSIONS = ("9.9.9",) if os.environ.get("FAKE_MODE") == "unvalidated" else (SUPPORTED_VERSION,)
+VALIDATED_VERSIONS = ("9.9.9",) if os.environ.get("FAKE_MODE") == "unvalidated" else (SUPPORTED_VERSION, "3.2.8")
 REQUIRED_SYMBOLS = ("fake.one:A", "fake.two:B.c", "fake.three:D")
 
 
@@ -94,6 +95,17 @@ if __name__ == "__main__":
 '''
 
 
+VALIDATED_VIBE = ("3.2.7", "3.2.8")
+
+
+def installed_vibe(test):
+    """The mistral-vibe version of the Python that runs these tests, which is the Vibe the launcher starts here:
+    asserted to be one of the versions the plugin validates, so a test that expects it fails on any other version."""
+    installed = version("mistral-vibe")
+    test.assertIn(installed, VALIDATED_VIBE)
+    return installed
+
+
 class DoctorLiveWheelTest(unittest.TestCase):
     """The real Vibe 3.2.7 wheel, reached through the launcher."""
 
@@ -146,7 +158,7 @@ class DoctorLiveWheelTest(unittest.TestCase):
         self.assertEqual(lines[1], f"check vibe-home: {self.vibe_home} (VIBE_HOME)")
         self.assert_python_line(lines[2])
         self.assertEqual(lines[3:], [
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "OK   internals: 22 of 22 present",
             "OK   sign-in: authenticated (vibe_home_env_file)",
         ])
@@ -162,7 +174,7 @@ class DoctorLiveWheelTest(unittest.TestCase):
         self.assertEqual(lines[1], f"check vibe-home: {self.vibe_home} (VIBE_HOME)")
         self.assert_python_line(lines[2])
         self.assertEqual(lines[3:], [
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "OK   internals: 22 of 22 present",
             "FAIL sign-in: not authenticated",
         ])
@@ -177,7 +189,7 @@ class DoctorLiveWheelTest(unittest.TestCase):
         self.assertEqual(lines[1], f"check vibe-home: {self.vibe_home} (VIBE_HOME)")
         self.assert_python_line(lines[2])
         self.assertEqual(lines[3:], [
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "OK   internals: 22 of 22 present",
             "FAIL sign-in: not authenticated",
         ])
@@ -243,7 +255,7 @@ class DoctorFakeAgentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), [
             f"OK   vibe-python: {sys.executable}",
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "FAIL internals: missing fake.two:B.c",
             "SKIP sign-in: Vibe is not usable",
         ])
@@ -255,7 +267,7 @@ class DoctorFakeAgentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), [
             f"OK   vibe-python: {sys.executable}",
-            "FAIL vibe-version: 3.2.7 (validated: 9.9.9)",
+            f"FAIL vibe-version: {installed_vibe(self)} (validated: 9.9.9)",
             "OK   internals: 3 of 3 present",
             "SKIP sign-in: Vibe is not usable",
         ])
@@ -267,7 +279,7 @@ class DoctorFakeAgentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.splitlines(), [
             f"OK   vibe-python: {sys.executable}",
-            "OK   vibe-version: 3.2.7 (validated)",
+            f"OK   vibe-version: {installed_vibe(self)} (validated)",
             "OK   internals: 3 of 3 present",
             "OK   sign-in: authenticated (vibe_home_env_file)",
         ])

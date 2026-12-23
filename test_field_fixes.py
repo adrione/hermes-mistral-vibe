@@ -544,7 +544,7 @@ INSTALL_BLOCK = (
     "  -r \"$HOME/.hermes/plugins/mistral-acp/ci/requirements-vibe.txt\"\n"
     "```"
 )
-LINE_15 = "Vibe offers to update itself, and an update replaces 3.2.7: the plugin then refuses to start. Turn that prompt off with `enable_update_checks = false` in Vibe's config (`config.toml` in `VIBE_HOME`). To try an unvalidated Vibe version anyway, set `MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1` in the environment Hermes runs in: the launcher still checks that every Vibe internal it patches or calls is present, refuses to start otherwise, and prints a warning line when it runs. An unvalidated version may behave differently even when every internal is present."
+LINE_15 = "Vibe offers to update itself, and an update replaces the version you installed: the plugin refuses to start on any version but 3.2.7 and 3.2.8. Turn that prompt off with `enable_update_checks = false` in Vibe's config (`config.toml` in `VIBE_HOME`). To try an unvalidated Vibe version anyway, set `MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1` in the environment Hermes runs in: the launcher still checks that every Vibe internal it patches or calls is present, refuses to start otherwise, and prints a warning line when it runs. An unvalidated version may behave differently even when every internal is present."
 LINE_17 = ("Select **Mistral Vibe (subscription)** in `/model`, or use `hermes -z 'Reply with OK.' --provider mi"
            "stral-acp -m mistral-5-0-flash`. For this provider Hermes lists the models the signed-in Vibe 3.2.7 "
            "offers, under the ids Vibe gives them: on the account we tested, seven models, among them `mistral-l"

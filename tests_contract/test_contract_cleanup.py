@@ -66,7 +66,7 @@ MODELS_DOCSTRING = (
 NIGHTLY_SENTENCES = [
     "That job fails only when the doctor's `internals` line does not say `OK`: no Mistral account is signed in on the "
     "runner, so the `sign-in` line never says `OK` there, and the `vibe-version` line says `FAIL` for any Vibe but "
-    "3.2.7.",
+    "3.2.7 and 3.2.8.",
     "The job's log shows every line of the report.",
 ]
 

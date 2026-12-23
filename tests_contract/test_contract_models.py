@@ -17,7 +17,7 @@ from pathlib import Path
 
 import fake_mistral
 import vibe_process
-from test_contract_wire import VibeContractCase
+from test_contract_wire import VibeContractCase, installed_vibe
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
@@ -142,7 +142,7 @@ class ContractModelsTest(ModelsContractCase):
         self.assertEqual(lines[1], f"check vibe-home: {self.vibe_home} (VIBE_HOME)")
         self.assertTrue(lines[2].startswith(PYTHON_PREFIX))
         self.assertEqual(os.path.realpath(lines[2][len(PYTHON_PREFIX):]), os.path.realpath(sys.executable))
-        self.assertEqual(lines[3], "OK   vibe-version: 3.2.7 (validated)")
+        self.assertEqual(lines[3], f"OK   vibe-version: {installed_vibe(self)} (validated)")
         self.assertEqual(lines[4], "OK   internals: 22 of 22 present")
         self.assertEqual(lines[5], SIGNED_IN)
         self.assertNotIn(KEY, result.stdout)

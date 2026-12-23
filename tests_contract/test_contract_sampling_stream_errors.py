@@ -15,7 +15,7 @@ from unittest.mock import patch
 import fake_catalog
 import fake_mistral
 import fake_stream_error
-from test_contract_wire import VibeContractCase
+from test_contract_wire import VALIDATED_VIBE, VibeContractCase, installed_vibe
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
@@ -27,16 +27,33 @@ for _row in CATALOG:
         _row["parameters"] = dict(_row["parameters"], temperature=0.7)
 LEVELS = {row["id"]: row["parameters"]["reasoning"] for row in fake_catalog.REAL7}
 
-# C1: (model, temperature sent or None) -> the body's temperature ("absent": no key).
-TEMPERATURES = [
-    ("mistral-5-0-flash", None, 0.7),
-    ("mistral-5-0-flash", 0.2, 0.2),
-    ("mistral-5-0-flash", 1.8, 0.7),
-    ("mistral-large-4-0", None, "absent"),
-    ("mistral-large-4-0", 0.2, "absent"),
-    ("mistral-large-4-0", 1.8, "absent"),
-    ("mistral-medium-latest", 0.2, 0.2),
-]
+# C1: (model, temperature sent or None) -> the body's temperature ("absent": no key), for each Vibe version.
+# Vibe 3.2.8 counts mistral-5-0-flash and mistral-5-0-nano among the models that pick their own sampling and
+# sends them no temperature at all.
+TEMPERATURES = {
+    "3.2.7": [
+        ("mistral-5-0-flash", None, 0.7),
+        ("mistral-5-0-flash", 0.2, 0.2),
+        ("mistral-5-0-flash", 1.8, 0.7),
+        ("mistral-5-0-nano", None, 1.0),
+        ("mistral-5-0-nano", 0.2, 0.2),
+        ("mistral-large-4-0", None, "absent"),
+        ("mistral-large-4-0", 0.2, "absent"),
+        ("mistral-large-4-0", 1.8, "absent"),
+        ("mistral-medium-latest", 0.2, 0.2),
+    ],
+    "3.2.8": [
+        ("mistral-5-0-flash", None, "absent"),
+        ("mistral-5-0-flash", 0.2, "absent"),
+        ("mistral-5-0-flash", 1.8, "absent"),
+        ("mistral-5-0-nano", None, "absent"),
+        ("mistral-5-0-nano", 0.2, "absent"),
+        ("mistral-large-4-0", None, "absent"),
+        ("mistral-large-4-0", 0.2, "absent"),
+        ("mistral-large-4-0", 1.8, "absent"),
+        ("mistral-medium-latest", 0.2, 0.2),
+    ],
+}
 
 # C4: the body's reasoning_effort for each word Hermes sends (None: no `reasoning` param), per model.
 WORDS = (None, "none", "minimal", "low", "medium", "high", "xhigh", "max")
@@ -97,9 +114,12 @@ class ContractSamplingStreamErrorsTest(VibeContractCase):
         return [params["update"]["content"]["text"] for params in self.updates(notes, "agent_message_chunk")]
 
     def test_temperature_on_the_wire(self):
-        self.assertEqual(len(TEMPERATURES), 7)
+        self.assertEqual(tuple(TEMPERATURES), VALIDATED_VIBE)
+        self.assertEqual([row[:2] for row in TEMPERATURES["3.2.7"]], [row[:2] for row in TEMPERATURES["3.2.8"]])
+        table = TEMPERATURES[installed_vibe(self)]
+        self.assertEqual(len(table), 9)
         self.start_catalog()
-        for model, sent, expected in TEMPERATURES:
+        for model, sent, expected in table:
             with self.subTest(model=model, sent=sent):
                 self.select(model)
                 extra = {} if sent is None else {"temperature": sent}

@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import unittest
+from importlib.metadata import version
 from pathlib import Path
 
 import fake_mistral
@@ -20,7 +21,8 @@ import vibe_process
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "KEYMARK-not-a-real-provider-key"
-USER_AGENT = "mistral-client-python/Mistral-Vibe/3.2.7"
+# Vibe ends its user agent with its own version.
+USER_AGENT_PREFIX = "mistral-client-python/Mistral-Vibe/"
 OK_RESULT = {
     "message": {"content": "OK"},
     "model": "mistral-large-4-0",
@@ -59,6 +61,15 @@ backend = "mistral"
 browser_auth_base_url = "{base}"
 browser_auth_api_base_url = "{base}"
 """
+VALIDATED_VIBE = ("3.2.7", "3.2.8")
+
+
+def installed_vibe(test):
+    """The mistral-vibe version of the Python that runs these tests, which is the Vibe the launcher starts here:
+    asserted to be one of the versions the plugin validates, so a test that expects it fails on any other version."""
+    installed = version("mistral-vibe")
+    test.assertIn(installed, VALIDATED_VIBE)
+    return installed
 
 
 class VibeContractCase(unittest.TestCase):
@@ -238,7 +249,7 @@ class ContractWireTest(VibeContractCase):
         posts = self.fake.completion_posts()
         self.assertEqual(len(posts), 1)
         headers, body = posts[0]["headers"], posts[0]["json"]
-        self.assertEqual(headers.get("user-agent"), USER_AGENT)
+        self.assertEqual(headers.get("user-agent"), USER_AGENT_PREFIX + installed_vibe(self))
         self.assertTrue(headers.get("x-affinity"))
         self.assertEqual(sorted(body), BODY_KEYS)
         self.assertEqual(body["model"], "mistral-large-4-0")

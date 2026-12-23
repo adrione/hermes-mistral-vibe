@@ -458,13 +458,15 @@ class Launcher3Test(SignInCase):
                  and isinstance(node.value, ast.Constant)]
         self.assertEqual(hints, ["The plugin's launcher vibe-acp-local is missing: reinstall the plugin."])
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        self.assertIn("      - name: Vibe venv (hashed Vibe 3.2.7)\n", workflow)
-        self.assertIn("      - name: Contract tests (real Vibe 3.2.7, local fake Mistral server)\n", workflow)
+        self.assertIn("      - name: Vibe venv (hashed Vibe ${{ matrix.vibe }})\n", workflow)
+        self.assertIn("      - name: Contract tests (real Vibe ${{ matrix.vibe }}, local fake Mistral server)\n",
+                      workflow)
         self.assertNotIn("2.24.5", workflow)
         # The whole workflow, with the test job's Vibe venv beside the checkout and the nightly step judged on
-        # the doctor's internals line; __init__.py changed again in r12.
+        # the doctor's internals line, and the test job's matrix of Vibe versions and locks; __init__.py changed again
+        # in r12.
         expected = {
-            ".github/workflows/ci.yml": "d339fb82fc97c5cc763abb377fec7934d1b86f9a6faf1bb0fdb5974c768bb95f",
+            ".github/workflows/ci.yml": "067c3c13d1e5a4ef2f116c4c6a2178ecb908857d752e23376e95a6dc46accdb0",
         }
         self.assertEqual(len(expected), 1)
         for rel, digest in expected.items():

@@ -111,7 +111,8 @@ README_LEVELS = (
 README_STATUS = (
     "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local "
     "fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against "
-    "Mistral was tried on macOS alone. Not tested on Windows.")
+    "Mistral was tried on macOS alone. Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with "
+    "a Mistral account. Not tested on Windows.")
 README_STOCK = (
     "Vibe still offers its own tools to the model there, but its own approval policy refuses each of their calls "
     "without sending Hermes a permission request, so none of them runs, and the model may spend requests on them.")

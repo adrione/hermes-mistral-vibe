@@ -2,11 +2,10 @@
 import json
 import unittest
 
-from test_contract_wire import VibeContractCase
+from test_contract_wire import USER_AGENT_PREFIX, VibeContractCase, installed_vibe
 
 CONV_1 = "f3f3c3b210c1a3e18787d9afa5b9ec7d11030debfd046f95b1c2a9ef10a29cac"
 KEY = "KEYMARK-not-a-real-provider-key"
-USER_AGENT = "mistral-client-python/Mistral-Vibe/3.2.7"
 USER_LAST = [{"role": "user", "content": "Reply with OK."}]
 TOOL_CALL = {"id": "call_1", "type": "function", "function": {"name": "read_file", "arguments": '{"path": "a.txt"}'}}
 TOOL_LAST = [{"role": "user", "content": "Read a.txt."},
@@ -49,7 +48,7 @@ class ContractAffinityTest(VibeContractCase):
         self.assertEqual(len(posts), 4)
         for post in posts:
             self.assertEqual(post["headers"]["x-affinity"], CONV_1)
-            self.assertEqual(post["headers"]["user-agent"], USER_AGENT)
+            self.assertEqual(post["headers"]["user-agent"], USER_AGENT_PREFIX + installed_vibe(self))
             self.assertEqual(post["headers"]["authorization"], "Bearer " + KEY)
         self.assertEqual([post["json"]["metadata"]["session_id"] for post in posts], [s1, s2, s1, s2])
         self.assertEqual([post["json"]["stream"] for post in posts], [False, False, True, True])

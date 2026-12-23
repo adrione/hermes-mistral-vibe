@@ -18,7 +18,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            vibe: "3.2.7"
+            lock: ci/requirements-vibe.txt
+          - os: macos-latest
+            vibe: "3.2.7"
+            lock: ci/requirements-vibe.txt
+          - os: ubuntu-latest
+            vibe: "3.2.8"
+            lock: ci/requirements-vibe-3.2.8.txt
     steps:
       - name: Check out the plugin
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,11 +49,13 @@ jobs:
             3.14
       - name: Set up uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-      - name: Vibe venv (hashed Vibe 3.2.7)
+      - name: Vibe venv (hashed Vibe ${{ matrix.vibe }})
         working-directory: plugin
+        env:
+          VIBE_LOCK: ${{ matrix.lock }}
         run: |
           python3.12 -m venv $GITHUB_WORKSPACE/venv-vibe
-          $GITHUB_WORKSPACE/venv-vibe/bin/python -m pip install --require-hashes -r ci/requirements-vibe.txt
+          $GITHUB_WORKSPACE/venv-vibe/bin/python -m pip install --require-hashes -r "$VIBE_LOCK"
       - name: Hermes venv (Hermes' own lock)
         run: uv sync --frozen --no-dev --python 3.14 --directory hermes-agent
       - name: Hermes target
@@ -78,7 +89,7 @@ jobs:
           export HERMES_HOME="$T/hermes-home" VIBE_HOME="$T/vibe-home" VIBE_TEST_DISABLE_KEYRING=1
           mkdir "$HERMES_HOME" "$VIBE_HOME"
           PYTHONPATH=.:$GITHUB_WORKSPACE/hermes-agent $GITHUB_WORKSPACE/hermes-agent/.venv/bin/python -B -m unittest discover -s tests_hermes -p 'test_*.py' -v
-      - name: Contract tests (real Vibe 3.2.7, local fake Mistral server)
+      - name: Contract tests (real Vibe ${{ matrix.vibe }}, local fake Mistral server)
         working-directory: plugin
         run: |
           T="$(mktemp -d)"
