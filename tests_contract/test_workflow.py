@@ -121,7 +121,6 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(job["runs-on"], "${{ matrix.os }}")
         self.assertEqual(job["strategy"]["matrix"], {"include": [
             {"os": "ubuntu-latest", "vibe": "3.2.7", "lock": "ci/requirements-vibe.txt"},
-            {"os": "macos-latest", "vibe": "3.2.7", "lock": "ci/requirements-vibe.txt"},
             {"os": "ubuntu-latest", "vibe": "3.2.8", "lock": "ci/requirements-vibe-3.2.8.txt"},
         ]})
         self.assertEqual(job["timeout-minutes"], 20)
@@ -207,11 +206,13 @@ class WorkflowTest(unittest.TestCase):
         for expected in README_LINES:
             with self.subTest(line=expected):
                 self.assertIn(expected, lines)
-        for phrase in (".github/workflows/ci.yml", "Ubuntu and macOS", "needs no secret", "nightly job",
+        for phrase in (".github/workflows/ci.yml", "on Ubuntu for every push", "needs no secret", "nightly job",
                        "allowed to fail", "./vibe-acp-local --doctor", "ci/requirements-vibe.txt",
+                       "ci/requirements-vibe-3.2.8.txt", "on macOS, the tests are run outside the workflow",
                        "`uv sync --frozen --no-dev --python 3.14`"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)
+        self.assertNotIn("Ubuntu and macOS", section)
         self.assertNotIn("python3 -m unittest discover -p 'test_*.py'", text)
 
 

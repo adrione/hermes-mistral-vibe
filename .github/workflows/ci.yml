@@ -22,9 +22,6 @@ jobs:
           - os: ubuntu-latest
             vibe: "3.2.7"
             lock: ci/requirements-vibe.txt
-          - os: macos-latest
-            vibe: "3.2.7"
-            lock: ci/requirements-vibe.txt
           - os: ubuntu-latest
             vibe: "3.2.8"
             lock: ci/requirements-vibe-3.2.8.txt

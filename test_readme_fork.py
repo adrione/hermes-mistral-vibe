@@ -99,6 +99,18 @@ README_EDITS = [
      "and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7 and 3.2.8."),
 ]
 README_BEFORE_SHA256 = "75794d0267cd9e68e77580644f97a2032e415de7c9f056305899d2c9cc6dadaa"
+# The sentence on where the workflow runs, as a (before, after) pair: undoing it gives back the README of the
+# Vibe-versions change, whose sha256 is README_CI_BEFORE_SHA256.
+README_CI_EDITS = [
+    ("The GitHub Actions workflow `.github/workflows/ci.yml` runs these commands for every push and pull request, "
+     "with Hermes v1.0.7 at a pinned commit: on Ubuntu and macOS with the hashed Vibe 3.2.7 wheel "
+     "(`ci/requirements-vibe.txt`), and on Ubuntu with the hashed Vibe 3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`).",
+     "The GitHub Actions workflow `.github/workflows/ci.yml` runs these commands on Ubuntu for every push and pull "
+     "request, with Hermes v1.0.7 at a pinned commit, once with the hashed Vibe 3.2.7 wheel "
+     "(`ci/requirements-vibe.txt`) and once with the hashed Vibe 3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`); on "
+     "macOS, the tests are run outside the workflow."),
+]
+README_CI_BEFORE_SHA256 = "263fde49e97dcf388b07c1ad07342540e3d76f92b6d0e379bb8cdb4b73bdc0dc"
 
 
 class ReadmeForkTest(unittest.TestCase):
@@ -159,14 +171,31 @@ class ReadmeForkTest(unittest.TestCase):
         self.assertEqual(self.text.count(SESSION_FOLDERS), 1)
 
     def test_vibe_versions_edits(self):
-        """The ten sentences on the Vibe versions, each once, and nothing else of the README changed."""
+        """The ten sentences on the Vibe versions, each once, and nothing else of the README changed but the sentence
+        on where the workflow runs (README_CI_EDITS, undone first)."""
         self.assertEqual(len(README_EDITS), 10)
         before = self.text
+        for old, new in README_CI_EDITS:
+            before = before.replace(new, old)
         for old, new in reversed(README_EDITS):
             with self.subTest(sentence=new[:60]):
                 self.assertEqual(before.count(new), 1)
             before = before.replace(new, old)
         self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_BEFORE_SHA256)
+
+
+    def test_ci_sentence_edit(self):
+        """The sentence on where the workflow runs (on Ubuntu with both hashed Vibe wheels; on macOS, the tests run
+        outside the workflow): once, in `## Development`, the old sentence gone, and nothing else of the README
+        changed."""
+        self.assertEqual(len(README_CI_EDITS), 1)
+        old, new = README_CI_EDITS[0]
+        self.assertEqual(self.text.count(new), 1)
+        self.assertEqual(self.text.count(old), 0)
+        self.assertIn(new, self.text.split("\n## Development\n", 1)[1])
+        self.assertNotIn("Ubuntu and macOS", self.text)
+        before = self.text.replace(new, old)
+        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_CI_BEFORE_SHA256)
 
 
 if __name__ == "__main__":

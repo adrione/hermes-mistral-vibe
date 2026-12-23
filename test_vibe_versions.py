@@ -1,5 +1,5 @@
 """The Vibe versions the plugin validates: one hashed lock per version in `ci/`, and the workflow's test job, which
-installs each lock on the systems its matrix names. Standard library only: this file runs under both root gates.
+installs each lock on Ubuntu, one matrix row per version. Standard library only: this file runs under both root gates.
 """
 import hashlib
 import re
@@ -21,9 +21,6 @@ MATRIX = (
     "      matrix:\n"
     "        include:\n"
     "          - os: ubuntu-latest\n"
-    "            vibe: \"3.2.7\"\n"
-    "            lock: ci/requirements-vibe.txt\n"
-    "          - os: macos-latest\n"
     "            vibe: \"3.2.7\"\n"
     "            lock: ci/requirements-vibe.txt\n"
     "          - os: ubuntu-latest\n"
@@ -107,19 +104,33 @@ class VibeVersionsTest(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertEqual(text.count(MATRIX), 1)
         rows = ROW.findall(MATRIX)
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 2)
         self.assertEqual(sorted({vibe for _, vibe, _ in rows}), list(vibe_session_model.VALIDATED_VERSIONS))
         for system, vibe, lock in rows:
             with self.subTest(system=system, vibe=vibe):
                 self.assertEqual(lock, LOCKS[vibe][0])
-                self.assertIn(system, ("ubuntu-latest", "macos-latest"))
+                self.assertEqual(system, "ubuntu-latest")
         self.assertEqual(sorted(vibe for system, vibe, _ in rows if system == "ubuntu-latest"), ["3.2.7", "3.2.8"])
-        self.assertEqual([vibe for system, vibe, _ in rows if system == "macos-latest"],
-                         [vibe_session_model.SUPPORTED_VERSION])
         self.assertEqual(text.count(VENV_STEP), 1)
         self.assertEqual(text.count("VIBE_LOCK"), 2)
-        self.assertEqual(text.count("requirements-vibe"), 3)
+        self.assertEqual(text.count("requirements-vibe"), 2)
         self.assertEqual(text.count("${{ matrix.lock }}"), 1)
+
+
+    def test_matrix_is_ubuntu_only(self):
+        """The test job's matrix, read from the workflow itself: one `ubuntu-latest` row per validated Vibe version,
+        in the order of VALIDATED_VERSIONS, each with that version's lock; no other `os:` key, no `runs-on:` but the
+        test job's `${{ matrix.os }}` and the nightly job's `ubuntu-latest`, and no line names macOS."""
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        rows = ROW.findall(text)
+        self.assertEqual([vibe for _, vibe, _ in rows], list(vibe_session_model.VALIDATED_VERSIONS))
+        for system, vibe, lock in rows:
+            with self.subTest(vibe=vibe):
+                self.assertEqual(system, "ubuntu-latest")
+                self.assertEqual(lock, LOCKS[vibe][0])
+        self.assertEqual(len(re.findall(r"^[ -]*os:", text, re.M)), len(rows))
+        self.assertEqual(re.findall(r"^ *runs-on: *(.*)$", text, re.M), ["${{ matrix.os }}", "ubuntu-latest"])
+        self.assertNotIn("macos", text.lower())
 
 
 if __name__ == "__main__":

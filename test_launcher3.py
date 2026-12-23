@@ -464,9 +464,9 @@ class Launcher3Test(SignInCase):
         self.assertNotIn("2.24.5", workflow)
         # The whole workflow, with the test job's Vibe venv beside the checkout and the nightly step judged on
         # the doctor's internals line, and the test job's matrix of Vibe versions and locks; __init__.py changed again
-        # in r12.
+        # in r12. The matrix rows are Ubuntu only.
         expected = {
-            ".github/workflows/ci.yml": "067c3c13d1e5a4ef2f116c4c6a2178ecb908857d752e23376e95a6dc46accdb0",
+            ".github/workflows/ci.yml": "4d2179a549f7c0194bb2daff41539645b2c359450fd4984b02154b121edd760f",
         }
         self.assertEqual(len(expected), 1)
         for rel, digest in expected.items():
