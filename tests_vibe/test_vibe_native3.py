@@ -37,6 +37,7 @@ METHOD = "hermes/v1/complete"
 STEP1_TEXT = "Hermes native completion requires Vibe's unified session runtime"
 PROMPT_TEXT = "The Vibe agent loop is disabled: Hermes owns the tool loop"
 IMAGE_TEXT = "Hermes native Vibe mode currently supports text messages only"
+PNG = "iVBORw0KGgo="
 FORCE_TEXT = "Mistral Vibe cannot force a tool choice"
 AUTH_DETAILS = "Mistral Vibe sign-in required"
 API_DETAILS = "Mistral API error"
@@ -704,11 +705,16 @@ class VibeNative3Test(unittest.TestCase):
              [{"role": "user", "content": [{"type": "text", "text": "x"}]},
               {"role": "tool", "tool_call_id": "orphan", "name": "lookup", "outcome": "success",
                "content": [{"type": "text", "text": "res"}]}]),
-            ("image_part",
+            ("image_part_unusable",
              [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:x"}}]}],
-             None),
+             [{"role": "user", "content": [{"type": "text", "text": VNC.IMAGE_OMITTED}]}]),
+            ("image_part",
+             [{"role": "user", "content": [{"type": "text", "text": "see"},
+                                           {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PNG}"}}]}],
+             [{"role": "user", "content": [{"type": "text", "text": "see"},
+                                           {"type": "image", "data": PNG, "mimeType": "image/png"}]}]),
         ]
-        self.assertEqual(len(cases), 13)
+        self.assertEqual(len(cases), 14)
         for label, messages, expected in cases:
             with self.subTest(case=label):
                 self.reset()
