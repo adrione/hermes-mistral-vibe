@@ -679,9 +679,15 @@ class RecycleTest(LifecycleCase):
         third = bullets[2]
         self.assertEqual(third.count(NEW_SENTENCES), 1)
         self.assertNotIn(OLD_SENTENCE, third)
+        # The image sentence (test_readme_fork.README_IMAGE_EDITS) is undone before the pinned hashes are compared.
+        from test_readme_fork import README_IMAGE_EDITS
+        section = '\n'.join(lines[start:end])
+        for image_old, image_new in README_IMAGE_EDITS:
+            third = third.replace(image_new, image_old)
+            section = section.replace(image_new, image_old)
         self.assertEqual(hashlib.sha256(third.replace(NEW_SENTENCES, OLD_SENTENCE).encode('utf-8')).hexdigest(),
                          THIRD_BEFORE)
-        self.assertEqual(hashlib.sha256('\n'.join(lines[start:end]).encode('utf-8')).hexdigest(), SECTION_AFTER)
+        self.assertEqual(hashlib.sha256(section.encode('utf-8')).hexdigest(), SECTION_AFTER)
 
 
 if __name__ == '__main__':

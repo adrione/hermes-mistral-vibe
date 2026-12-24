@@ -334,9 +334,9 @@ class VibeErrorsTest(unittest.TestCase):
              None, "error", "Invalid message content", 0),
             ("no messages", {"sessionId": "s1"},
              None, "error", "'messages'", 0),
-            ("image part", {"sessionId": "s1", "messages": [{"role": "user", "content": [
+            ("image part", {**base, "messages": [{"role": "user", "content": [
                  {"type": "image_url", "image_url": {"url": "data:x"}}]}]},
-             None, "error", "Hermes native Vibe mode currently supports text messages only", 0),
+             None, "ok", None, 1),
             ("other model", {**base, "model": "other"},
              None, "error", "Vibe runtime did not activate the requested model", 0),
             ("offered model", {**base, "model": "offered-1"},

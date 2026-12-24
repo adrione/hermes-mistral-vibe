@@ -31,7 +31,7 @@ ABOUT = (
     "\n"
     "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.\n"
     "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7 or 3.2.8.\n"
-    "- Image inputs are not supported.\n"
+    "- Image inputs: base64 data-URL images (PNG, JPEG, WebP, GIF) on user and tool messages reach Mistral as `image_url` chunks; remote URLs and file paths are never fetched and become a text note. Vibe does not announce which models take images, so the plugin declares no per-model vision: set `agent.image_input_mode: native` (or a per-model `supports_vision` override) in Hermes to attach images directly. When a model answers \"Image input is not enabled for this model\", the call is sent once more with each image replaced by a text note.\n"
     "- Billing on a Mistral Vibe subscription is not guaranteed: see Billing below.\n"
     "- A network failure that lasts a whole turn can lead to 18 calls, measured with Hermes Agent 1.0.7 (see Errors below).\n"
     "\n"
@@ -111,6 +111,14 @@ README_CI_EDITS = [
      "macOS, the tests are run outside the workflow."),
 ]
 README_CI_BEFORE_SHA256 = "263fde49e97dcf388b07c1ad07342540e3d76f92b6d0e379bb8cdb4b73bdc0dc"
+# Image inputs: the limit bullet and the sentence in "Security, privacy and compatibility"; undone before the
+# older pinned hashes are compared.
+README_IMAGE_EDITS = [
+    ("- Image inputs are not supported.\n",
+     "- Image inputs: base64 data-URL images (PNG, JPEG, WebP, GIF) on user and tool messages reach Mistral as `image_url` chunks; remote URLs and file paths are never fetched and become a text note. Vibe does not announce which models take images, so the plugin declares no per-model vision: set `agent.image_input_mode: native` (or a per-model `supports_vision` override) in Hermes to attach images directly. When a model answers \"Image input is not enabled for this model\", the call is sent once more with each image replaced by a text note.\n"),
+    ("Text and function calls are supported; image inputs are not.",
+     "Text, function calls and data-URL image inputs are supported."),
+]
 
 
 class ReadmeForkTest(unittest.TestCase):
@@ -175,6 +183,8 @@ class ReadmeForkTest(unittest.TestCase):
         on where the workflow runs (README_CI_EDITS, undone first)."""
         self.assertEqual(len(README_EDITS), 10)
         before = self.text
+        for old, new in README_IMAGE_EDITS:
+            before = before.replace(new, old)
         for old, new in README_CI_EDITS:
             before = before.replace(new, old)
         for old, new in reversed(README_EDITS):
@@ -183,6 +193,14 @@ class ReadmeForkTest(unittest.TestCase):
             before = before.replace(new, old)
         self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_BEFORE_SHA256)
 
+
+    def test_image_edits(self):
+        """The two image sentences, each once, and the old ones gone."""
+        self.assertEqual(len(README_IMAGE_EDITS), 2)
+        for old, new in README_IMAGE_EDITS:
+            with self.subTest(sentence=new[:60]):
+                self.assertEqual(self.text.count(new), 1)
+                self.assertEqual(self.text.count(old), 0)
 
     def test_ci_sentence_edit(self):
         """The sentence on where the workflow runs (on Ubuntu with both hashed Vibe wheels; on macOS, the tests run
@@ -195,6 +213,8 @@ class ReadmeForkTest(unittest.TestCase):
         self.assertIn(new, self.text.split("\n## Development\n", 1)[1])
         self.assertNotIn("Ubuntu and macOS", self.text)
         before = self.text.replace(new, old)
+        for image_old, image_new in README_IMAGE_EDITS:
+            before = before.replace(image_new, image_old)
         self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_CI_BEFORE_SHA256)
 
 
