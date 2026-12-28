@@ -707,7 +707,7 @@ class VibeNative3Test(unittest.TestCase):
                "content": [{"type": "text", "text": "res"}]}]),
             ("image_part_unusable",
              [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:x"}}]}],
-             [{"role": "user", "content": [{"type": "text", "text": VNC.IMAGE_OMITTED}]}]),
+             [{"role": "user", "content": [{"type": "text", "text": VNC.IMAGE_UNREADABLE}]}]),
             ("image_part",
              [{"role": "user", "content": [{"type": "text", "text": "see"},
                                            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PNG}"}}]}],

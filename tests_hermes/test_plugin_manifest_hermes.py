@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = (
     "name: mistral-acp\n"
     "kind: model-provider\n"
-    'version: "2.2.0"\n'
+    'version: "2.3.0"\n'
     "description: Mistral Vibe 3.2.7, 3.2.8 and 3.2.9 ACP model provider with streaming and Hermes-owned tool calls.\n"
     "author: Thorballer\n"
     'requires_hermes: ">=1.0.7"\n'
@@ -35,13 +35,13 @@ class PluginManifestTest(unittest.TestCase):
     def test_fields_hermes_reads(self):
         parsed = self.manifest()
         self.assertEqual(parsed.name, "mistral-acp")
-        self.assertEqual(parsed.version, "2.2.0")
+        self.assertEqual(parsed.version, "2.3.0")
         self.assertEqual(parsed.description,
                          "Mistral Vibe 3.2.7, 3.2.8 and 3.2.9 ACP model provider with streaming and "
                          "Hermes-owned tool calls.")
         self.assertEqual(parsed.author, "Thorballer")
         self.assertEqual(parsed.requires_hermes, ">=1.0.7")
-        self.assertEqual(plugins_manifest.package_manifest_version(ROOT), "2.2.0")
+        self.assertEqual(plugins_manifest.package_manifest_version(ROOT), "2.3.0")
 
     def test_requires_hermes_floor(self):
         parsed = self.manifest()

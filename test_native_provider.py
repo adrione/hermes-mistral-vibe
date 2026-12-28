@@ -9,6 +9,7 @@ import live_stream
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from native_provider import client_class, METHOD, repair_launcher, response_from_wire
+import vibe_native_completion as completion
 from vibe_native_completion import prepare_messages, prepare_tools
 
 MESSAGES = [dict(role="system", content="Hermes system"), dict(role="user", content="Please read it.")]
@@ -16,6 +17,16 @@ TOOL: dict[str, Any] = dict(type="function", function=dict(name="read_file", des
 RESULT: dict[str, Any] = dict(model="fixture", message=dict(tool_calls=[dict(
     id="tool-call", function=dict(name="read_file", arguments='{"path":"fixture"}'),
 )]), usage=dict(prompt_tokens=12, completion_tokens=4, cached_tokens=3))
+
+PNG = "iVBORw0KGgo="
+
+
+def image_part(url="data:image/png;base64," + PNG):
+    return dict(type="image_url", image_url=dict(url=url))
+
+
+def text_part(value):
+    return dict(type="text", text=value)
 
 
 class PoolScopeTest(unittest.TestCase):
@@ -142,20 +153,110 @@ class NativeProviderTest(unittest.TestCase):
     def test_unsupported_multimodal_content_does_not_silently_disappear(self):
         # An image part that cannot be sent leaves a visible note instead of vanishing.
         rows = prepare_messages([dict(role="user", content=[dict(type="image_url")])], NS)
-        self.assertIn("Image omitted", rows[0].content)
-        self.assertEqual(rows[0].images, [])
+        self.assertEqual(rows[0].content, completion.IMAGE_UNREADABLE)
+        self.assertEqual(rows[0].blocks, [])
 
     def test_data_url_images_are_kept_for_user_and_tool(self):
-        png = "iVBORw0KGgo="
-        part = dict(type="image_url", image_url=dict(url=f"data:image/png;base64,{png}"))
-        rows = prepare_messages([dict(role="user", content=[dict(type="text", text="see"), part]),
-                                 dict(role="system", content=[part])], NS)
-        self.assertEqual(rows[0].content, "see")
-        self.assertEqual(rows[0].images, [dict(data=png, mime_type="image/png")])
-        self.assertEqual(rows[1].images, [])
-        self.assertIn("Image omitted", rows[1].content)
-        remote = dict(type="image_url", image_url=dict(url="https://example.com/x.png"))
-        self.assertEqual(prepare_messages([dict(role="user", content=[remote])], NS)[0].images, [])
+        block = dict(type="image", data=PNG, mime_type="image/png")
+        for role in ("user", "tool"):
+            with self.subTest(role=role):
+                row = prepare_messages([dict(role=role, tool_call_id="c", content=[text_part("see"), image_part()])], NS)[0]
+                self.assertEqual(row.content, "see")
+                self.assertEqual(row.blocks, [dict(type="text", text="see"), block])
+        for url in ("data:image/PNG;base64," + PNG, "DATA:image/png;base64," + PNG,
+                    "data:image/png;name=a.png;base64," + PNG):
+            with self.subTest(url=url):
+                row = prepare_messages([dict(role="user", content=[image_part(url)])], NS)[0]
+                self.assertEqual((row.content, row.blocks), ("", [block]))
+        row = prepare_messages([dict(role="user", content=[dict(type="image_url", image_url="data:image/png;base64," + PNG)])], NS)[0]
+        self.assertEqual(row.blocks, [block])
+
+    def test_texts_and_images_keep_their_order(self):
+        def text(value):
+            return dict(type="text", text=value)
+
+        block = dict(type="image", data=PNG, mime_type="image/png")
+        link = image_part("https://example.invalid/x.png")
+        cases = [
+            ("text, image, text", [text_part("a"), image_part(), text_part("b")], "a\nb", [text("a"), block, text("b")]),
+            ("texts in a row", [text_part("a"), text_part("b"), image_part(), text_part("c"), text_part("d")],
+             "a\nb\nc\nd", [text("a\nb"), block, text("c\nd")]),
+            ("image alone", [image_part()], "", [block]),
+            ("empty text", [text_part(""), image_part(), text_part("")], "\n", [block]),
+            ("two images", [image_part(), image_part()], "", [block, block]),
+            ("a note keeps its place", [text_part("a"), link, image_part(), text_part("b")],
+             f"a\n{completion.IMAGE_LINK}\nb", [text(f"a\n{completion.IMAGE_LINK}"), block, text("b")]),
+            ("no image is sent", [text_part("a"), link, text_part("b")], f"a\n{completion.IMAGE_LINK}\nb", []),
+            ("texts only", [text_part("a"), text_part(""), text_part("b")], "a\n\nb", []),
+            ("no part", [], "", []),
+        ]
+        self.assertEqual(len(cases), 9)
+        for label, content, joined, blocks in cases:
+            for role in ("user", "tool"):
+                with self.subTest(case=label, role=role):
+                    row = prepare_messages([dict(role=role, tool_call_id="c", content=content)], NS)[0]
+                    self.assertEqual((row.content, row.blocks), (joined, blocks))
+
+    def test_each_unsent_part_says_why(self):
+        """The note names the cause of its own part, in fixed words: never the link, the path or the data."""
+        limit = 10 * 1024 * 1024
+        prefix = "data:image/png;base64,"
+        images = [
+            ("https link", image_part("https://example.invalid/KEYMARK.png?sig=KEYMARK"), completion.IMAGE_LINK),
+            ("file link", image_part("file:///tmp/KEYMARK.png"), completion.IMAGE_LINK),
+            ("path", image_part("/tmp/KEYMARK.png"), completion.IMAGE_LINK),
+            ("bmp", image_part("data:image/bmp;base64," + PNG), completion.IMAGE_TYPE),
+            ("svg", image_part("data:image/svg+xml;base64," + PNG), completion.IMAGE_TYPE),
+            ("image/jpg", image_part("data:image/jpg;base64," + PNG), completion.IMAGE_TYPE),
+            ("not an image", image_part("data:text/KEYMARK;base64," + PNG), completion.IMAGE_TYPE),
+            ("bad alphabet", image_part(prefix + "@KEYMARK@"), completion.IMAGE_UNREADABLE),
+            ("not ascii", image_part(prefix + "\u00e9KEYMAR"), completion.IMAGE_UNREADABLE),
+            ("bad padding", image_part(prefix + "KEYMARK"), completion.IMAGE_UNREADABLE),
+            ("line break", image_part(prefix + "iVBO\nRw0K"), completion.IMAGE_UNREADABLE),
+            ("not base64", image_part("data:image/png,KEYMARK"), completion.IMAGE_UNREADABLE),
+            ("base64 not last", image_part("data:image/png;base64;KEYMARK," + PNG), completion.IMAGE_UNREADABLE),
+            ("no data", image_part(prefix), completion.IMAGE_UNREADABLE),
+            ("no comma", image_part("data:image/png;base64"), completion.IMAGE_UNREADABLE),
+            ("empty url", image_part(""), completion.IMAGE_UNREADABLE),
+            ("url not a text", image_part(3), completion.IMAGE_UNREADABLE),
+            ("no url", dict(type="image_url", image_url={}), completion.IMAGE_UNREADABLE),
+            ("too large", image_part(prefix + "A" * (limit + 4)), completion.IMAGE_TOO_LARGE),
+        ]
+        others = [
+            ("audio", dict(type="input_audio", input_audio=dict(data="KEYMARK")), completion.PART_OMITTED),
+            ("another image part", dict(type="input_image", image_url="data:image/png;base64," + PNG), completion.PART_OMITTED),
+            ("a text outside a part", "KEYMARK", completion.PART_OMITTED),
+            ("nothing", None, completion.PART_OMITTED),
+            ("no type", dict(text="KEYMARK"), completion.PART_OMITTED),
+        ]
+        self.assertEqual((len(images), len(others)), (19, 5))
+        cases = [(role, *case) for role in ("user", "tool") for case in images]
+        cases += [(role, *case) for role in ("system", "user", "assistant", "tool") for case in others]
+        cases += [(role, "an image", image_part(), completion.IMAGE_ROLE) for role in ("system", "assistant")]
+        for role, label, part, note in cases:
+            with self.subTest(role=role, case=label):
+                row = prepare_messages([dict(role=role, tool_call_id="c", content=[text_part("see"), part])], NS)[0]
+                self.assertTrue(row.content == "see\n" + note, row.content[:300])
+                self.assertEqual(row.blocks, [])
+        at_the_limit = prepare_messages([dict(role="user", content=[image_part(prefix + "A" * limit)])], NS)[0]
+        self.assertEqual([len(block["data"]) for block in at_the_limit.blocks], [limit])
+
+    def test_only_a_refused_image_blames_the_model(self):
+        """The advice to change model stands in one note, the one for the images a model refused."""
+        others = [completion.IMAGE_LINK, completion.IMAGE_TYPE, completion.IMAGE_UNREADABLE, completion.IMAGE_TOO_LARGE,
+                  completion.IMAGE_ROLE, completion.PART_OMITTED]
+        self.assertEqual(len({completion.IMAGE_OMITTED, *others}), 7)
+        self.assertIn("/model", completion.IMAGE_OMITTED)
+        for note in others:
+            with self.subTest(note=note):
+                self.assertNotIn("model", note)
+                self.assertRegex(note, r"\A\[(Image|Content) omitted: [^\n]+\.\]\Z")
+
+    def test_a_text_part_without_a_text_is_refused(self):
+        for part, error in ((dict(type="text"), KeyError), (dict(type="text", text=None), ValueError),
+                            (dict(type="text", text=dict(type="image", data=PNG)), ValueError)):
+            with self.subTest(part=part), self.assertRaises(error):
+                prepare_messages([dict(role="user", content=[part, image_part()])], NS)
 
 
 class StableCommandKeyTest(unittest.TestCase):

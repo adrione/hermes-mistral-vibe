@@ -1,5 +1,6 @@
 """Opt-in structured completion on the already-authenticated Vibe ACP session."""
 import asyncio
+import base64
 import json
 import math
 import re
@@ -7,39 +8,98 @@ from uuid import uuid4
 from weakref import WeakValueDictionary
 
 METHOD = "hermes/v1/complete"
+# The note that takes the place of a part that is not sent: its cause in fixed words, never the link or the data.
+# IMAGE_OMITTED is for the images a model refused; the others are decided here, before anything is sent.
 IMAGE_OMITTED = ("[Image omitted: this model on Mistral Vibe ACP cannot take images. "
                  "If the image matters, tell the user to switch to a vision-capable model with /model.]")
+IMAGE_LINK = "[Image omitted: it is a link or a file path, and this connection sends image data only.]"
+IMAGE_TYPE = "[Image omitted: its type is not image/png, image/jpeg, image/webp or image/gif.]"
+IMAGE_UNREADABLE = "[Image omitted: it holds no readable base64 data.]"
+IMAGE_TOO_LARGE = "[Image omitted: it is over the limit of 10 MiB of base64 data for one image.]"
+IMAGE_ROLE = "[Image omitted: images can be sent in user messages and tool results only.]"
+PART_OMITTED = "[Content omitted: this connection sends text and image_url parts only.]"
 _IMAGE_MIMES = ("image/png", "image/jpeg", "image/webp", "image/gif")
-_IMAGE_MAX_B64 = 16 * 1024 * 1024
+# The limit of Mistral that Vibe keeps to for one image, once encoded (MAX_ENCODED_IMAGE_BYTES in its
+# _sandbox_helper module). Vibe checks it before the function this extension calls, so it is checked here too.
+_IMAGE_MAX_B64 = 10 * 1024 * 1024
+# Mistral's sentence for a model without image input, as Vibe's _refuses_image_input looks for it.
+_IMAGE_REFUSAL = "image input is not enabled"
 
 
-def data_image(part):
-    """{"data", "mime_type"} for a base64 data-URL image part, else None. Never fetches URLs or opens paths."""
-    import base64
-    import binascii
+def image_block(part):
+    """The Vibe image block of an `image_url` part, or the note that says why it is not sent. Opens no link or path."""
     value = part.get("image_url")
     url = value.get("url") if isinstance(value, dict) else value
-    if not isinstance(url, str) or not url.startswith("data:image/") or len(url) > _IMAGE_MAX_B64:
-        return None
-    head, sep, body = url.partition(",")
-    mime = head[5:].split(";")[0].lower()
-    if not sep or not body or not head.endswith(";base64") or mime not in _IMAGE_MIMES:
-        return None
+    if not isinstance(url, str) or not url:
+        return IMAGE_UNREADABLE
+    if url[:5].lower() != "data:":
+        return IMAGE_LINK
+    head, _, body = url[5:].partition(",")
+    mime, *options = head.lower().split(";")
+    if not body or options[-1:] != ["base64"]:
+        return IMAGE_UNREADABLE
+    if mime not in _IMAGE_MIMES:
+        return IMAGE_TYPE
+    if len(body) > _IMAGE_MAX_B64:
+        return IMAGE_TOO_LARGE
     try:
         base64.b64decode(body, validate=True)
-    except (ValueError, binascii.Error):
-        return None
-    return {"data": body, "mime_type": mime}
+    except ValueError:
+        return IMAGE_UNREADABLE
+    return {"type": "image", "data": body, "mime_type": mime}
 
 
-def image_refused(exc):
-    """Whether Mistral refused the request because it carried an image."""
-    texts = [str(exc), repr(exc)]
-    for name in ("body", "message", "raw_response"):
-        value = getattr(exc, name, None)
-        if value is not None:
-            texts.append(str(value))
-    return any("image input is not enabled" in t.lower() for t in texts)
+def split_content(parts, role):
+    """(text, blocks) of a message's content list: its texts joined by newlines, and its Vibe blocks in order.
+
+    A part that is not sent leaves its note as a text. `blocks` is empty when no image is sent: the text alone then
+    makes the message. Texts that follow each other are one block, and an empty one is left out.
+    """
+    runs = []  # an image block, or the list of the texts that follow each other
+    for part in parts:
+        kind = part.get("type") if isinstance(part, dict) else None
+        if kind == "text":
+            item = part["text"]
+            if not isinstance(item, str):
+                raise ValueError("Invalid message content")
+        elif kind != "image_url":
+            item = PART_OMITTED
+        elif role not in ("user", "tool"):
+            item = IMAGE_ROLE
+        else:
+            item = image_block(part)
+        if isinstance(item, dict):
+            runs.append(item)
+        elif runs and isinstance(runs[-1], list):
+            runs[-1].append(item)
+        else:
+            runs.append([item])
+    text = "\n".join(item for run in runs if isinstance(run, list) for item in run)
+    if not any(isinstance(run, dict) for run in runs):
+        return text, []
+    blocks = [run if isinstance(run, dict) else {"type": "text", "text": "\n".join(run)} for run in runs]
+    return text, [block for block in blocks if block["type"] == "image" or block["text"]]
+
+
+def image_refused(status, body):
+    """Whether Mistral refused a request because it carried an image: Vibe's own rule (_refuses_image_input).
+
+    A 400 whose error message holds the sentence. The same words elsewhere (another status, another field of the body,
+    an echo of the conversation) say nothing about the model.
+    """
+    if status != 400 or not isinstance(body, str):
+        return False
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    error = payload.get("error")
+    message = next((text for text in (error.get("message") if isinstance(error, dict) else error,
+                                      payload.get("message"), payload.get("detail"))
+                    if isinstance(text, str) and text.strip()), "")
+    return _IMAGE_REFUSAL in message.lower()
 
 _timeout = asyncio.timeout  # tests replace this; every timeout of the extension goes through it
 DEFAULT_TIMEOUTS = (120.0, 35.0, 120.0)
@@ -91,18 +151,9 @@ def prepare_messages(rows, message_type):
                     tool_names[call["id"]] = (call.get("function") or {}).get("name")
         elif role == "tool" and tool_names.get(row.get("tool_call_id")) == "read_file":
             content = file_result_for_model(content)
-        images = []
+        blocks = []
         if isinstance(content, list):
-            texts = []
-            for p in content:
-                if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str):
-                    texts.append(p["text"])
-                elif (role in ("user", "tool") and isinstance(p, dict) and p.get("type") == "image_url"
-                        and (image := data_image(p)) is not None):
-                    images.append(image)
-                else:
-                    texts.append(IMAGE_OMITTED)
-            content = "\n".join(texts)
+            content, blocks = split_content(content, role)
         if content is not None and not isinstance(content, str):
             raise ValueError("Invalid message content")
         messages.append(message_type(
@@ -112,7 +163,7 @@ def prepare_messages(rows, message_type):
             tool_call_id=row.get("tool_call_id"),
             tool_calls=row.get("tool_calls"),
             reasoning_content=row.get("reasoning_content") or row.get("reasoning"),
-            images=images,
+            blocks=blocks,
         ))
     return messages
 
@@ -364,16 +415,13 @@ def install(agent_class):
                         "tool_call_id": row.tool_call_id,
                         "name": tool_names.get(row.tool_call_id) or row.name or "tool",
                         "outcome": "success",
-                        "content": ([{"type": "text", "text": row.content}]
-                                    if row.content else []) + [
-                            {"type": "image", **image} for image in getattr(row, "images", None) or ()],
+                        "content": row.blocks or ([{"type": "text", "text": row.content}]
+                                                  if row.content else []),
                     }))
                 else:
                     messages.append(rust_message.validate_python(
                         {"role": row.role,
-                         "content": [{"type": "text", "text": row.content or ""}] + [
-                             {"type": "image", **image} for image in
-                             (getattr(row, "images", None) or () if row.role == "user" else ())]}))
+                         "content": row.blocks or [{"type": "text", "text": row.content or ""}]}))
             tools_to_send = [] if choice == "none" else [
                 RustToolDefinition(name=row.function.name,
                                    description=row.function.description,
@@ -461,34 +509,42 @@ def install(agent_class):
             if retry is not None and delta_received:
                 raise _StreamRestart()
 
-        has_images = any(getattr(row, "images", None) for row in rows)
+        has_images = any(row.blocks for row in rows)
+        outgoing = messages
 
-        def without_images(items):
-            out = []
-            for message in items:
-                data = message.model_dump(by_alias=True, exclude_none=True)
-                content = data.get("content")
-                if isinstance(content, list) and any(part.get("type") == "image" for part in content):
-                    data["content"] = [{"type": "text", "text": IMAGE_OMITTED} if part.get("type") == "image"
-                                       else part for part in content]
-                out.append(rust_message.validate_python(data))
-            return out
+        def without_images():
+            """The messages with a note in place of each image; a message that holds none stays the same object."""
+            result = []
+            for message in messages:
+                if any(block.type == "image" for block in message.content):
+                    message = message.model_copy(update={"content": [
+                        RustTextContentBlock(text=IMAGE_OMITTED) if block.type == "image" else block
+                        for block in message.content]})
+                result.append(message)
+            return result
+
+        async def send(snapshot, harness_config):
+            return await execute_mistral_completion(
+                outgoing, tools_to_send, harness_config, snapshot, route,
+                stream=stream, metadata=metadata, on_retry=on_retry if stream else None,
+                on_delta=on_delta if stream else None)
 
         async def run_harness(snapshot, harness_config):
+            nonlocal outgoing
             try:
                 try:
-                    return await execute_mistral_completion(
-                        messages, tools_to_send, harness_config, snapshot, route,
-                        stream=stream, metadata=metadata, on_retry=on_retry if stream else None,
-                        on_delta=on_delta if stream else None)
-                except Exception as exc:
-                    # A text-only model refuses images: send the request once more with text notes in their place.
-                    if not (has_images and not delta_received and image_refused(exc)):
+                    return await send(snapshot, harness_config)
+                except (MistralError, ProviderStreamError) as exc:
+                    # A model that takes no image refused the request before any delta: it goes once more, a note in
+                    # place of each image. A 401 replay after that keeps the notes, so no image is sent twice.
+                    status = getattr(exc, "status_code", None) or getattr(exc, "status", None)
+                    if (not has_images or outgoing is not messages or delta_received
+                            or not image_refused(status, getattr(exc, "body", None))):
                         raise
-                return await execute_mistral_completion(
-                    without_images(messages), tools_to_send, harness_config, snapshot, route,
-                    stream=stream, metadata=metadata, on_retry=on_retry if stream else None,
-                    on_delta=on_delta if stream else None)
+                outgoing = without_images()
+                # E4: like a 401 replay, the second send's retries end 10 s before the same window ends.
+                return await send(snapshot, dataclasses.replace(harness_config, retry_max_elapsed_time_s=min(
+                    harness_config.retry_max_elapsed_time_s, max(0.0, window_end - loop.time() - 10.0))))
             except _StreamRestart as restart:
                 cause = restart.__context__
                 if isinstance(cause, Exception):
