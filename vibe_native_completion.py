@@ -7,6 +7,39 @@ from uuid import uuid4
 from weakref import WeakValueDictionary
 
 METHOD = "hermes/v1/complete"
+IMAGE_OMITTED = ("[Image omitted: this model on Mistral Vibe ACP cannot take images. "
+                 "If the image matters, tell the user to switch to a vision-capable model with /model.]")
+_IMAGE_MIMES = ("image/png", "image/jpeg", "image/webp", "image/gif")
+_IMAGE_MAX_B64 = 16 * 1024 * 1024
+
+
+def data_image(part):
+    """{"data", "mime_type"} for a base64 data-URL image part, else None. Never fetches URLs or opens paths."""
+    import base64
+    import binascii
+    value = part.get("image_url")
+    url = value.get("url") if isinstance(value, dict) else value
+    if not isinstance(url, str) or not url.startswith("data:image/") or len(url) > _IMAGE_MAX_B64:
+        return None
+    head, sep, body = url.partition(",")
+    mime = head[5:].split(";")[0].lower()
+    if not sep or not body or not head.endswith(";base64") or mime not in _IMAGE_MIMES:
+        return None
+    try:
+        base64.b64decode(body, validate=True)
+    except (ValueError, binascii.Error):
+        return None
+    return {"data": body, "mime_type": mime}
+
+
+def image_refused(exc):
+    """Whether Mistral refused the request because it carried an image."""
+    texts = [str(exc), repr(exc)]
+    for name in ("body", "message", "raw_response"):
+        value = getattr(exc, name, None)
+        if value is not None:
+            texts.append(str(value))
+    return any("image input is not enabled" in t.lower() for t in texts)
 
 _timeout = asyncio.timeout  # tests replace this; every timeout of the extension goes through it
 DEFAULT_TIMEOUTS = (120.0, 35.0, 120.0)
@@ -58,10 +91,18 @@ def prepare_messages(rows, message_type):
                     tool_names[call["id"]] = (call.get("function") or {}).get("name")
         elif role == "tool" and tool_names.get(row.get("tool_call_id")) == "read_file":
             content = file_result_for_model(content)
+        images = []
         if isinstance(content, list):
-            if any(not isinstance(p, dict) or p.get("type") != "text" for p in content):
-                raise ValueError("Hermes native Vibe mode currently supports text messages only")
-            content = "\n".join(p["text"] for p in content)
+            texts = []
+            for p in content:
+                if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str):
+                    texts.append(p["text"])
+                elif (role in ("user", "tool") and isinstance(p, dict) and p.get("type") == "image_url"
+                        and (image := data_image(p)) is not None):
+                    images.append(image)
+                else:
+                    texts.append(IMAGE_OMITTED)
+            content = "\n".join(texts)
         if content is not None and not isinstance(content, str):
             raise ValueError("Invalid message content")
         messages.append(message_type(
@@ -71,6 +112,7 @@ def prepare_messages(rows, message_type):
             tool_call_id=row.get("tool_call_id"),
             tool_calls=row.get("tool_calls"),
             reasoning_content=row.get("reasoning_content") or row.get("reasoning"),
+            images=images,
         ))
     return messages
 
@@ -323,12 +365,15 @@ def install(agent_class):
                         "name": tool_names.get(row.tool_call_id) or row.name or "tool",
                         "outcome": "success",
                         "content": ([{"type": "text", "text": row.content}]
-                                    if row.content else []),
+                                    if row.content else []) + [
+                            {"type": "image", **image} for image in getattr(row, "images", None) or ()],
                     }))
                 else:
                     messages.append(rust_message.validate_python(
                         {"role": row.role,
-                         "content": [{"type": "text", "text": row.content or ""}]}))
+                         "content": [{"type": "text", "text": row.content or ""}] + [
+                             {"type": "image", **image} for image in
+                             (getattr(row, "images", None) or () if row.role == "user" else ())]}))
             tools_to_send = [] if choice == "none" else [
                 RustToolDefinition(name=row.function.name,
                                    description=row.function.description,
@@ -416,10 +461,32 @@ def install(agent_class):
             if retry is not None and delta_received:
                 raise _StreamRestart()
 
+        has_images = any(getattr(row, "images", None) for row in rows)
+
+        def without_images(items):
+            out = []
+            for message in items:
+                data = message.model_dump(by_alias=True, exclude_none=True)
+                content = data.get("content")
+                if isinstance(content, list) and any(part.get("type") == "image" for part in content):
+                    data["content"] = [{"type": "text", "text": IMAGE_OMITTED} if part.get("type") == "image"
+                                       else part for part in content]
+                out.append(rust_message.validate_python(data))
+            return out
+
         async def run_harness(snapshot, harness_config):
             try:
+                try:
+                    return await execute_mistral_completion(
+                        messages, tools_to_send, harness_config, snapshot, route,
+                        stream=stream, metadata=metadata, on_retry=on_retry if stream else None,
+                        on_delta=on_delta if stream else None)
+                except Exception as exc:
+                    # A text-only model refuses images: send the request once more with text notes in their place.
+                    if not (has_images and not delta_received and image_refused(exc)):
+                        raise
                 return await execute_mistral_completion(
-                    messages, tools_to_send, harness_config, snapshot, route,
+                    without_images(messages), tools_to_send, harness_config, snapshot, route,
                     stream=stream, metadata=metadata, on_retry=on_retry if stream else None,
                     on_delta=on_delta if stream else None)
             except _StreamRestart as restart:

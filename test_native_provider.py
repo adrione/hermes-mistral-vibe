@@ -140,8 +140,22 @@ class NativeProviderTest(unittest.TestCase):
         self.assertEqual(projected[3].content, numbered)
 
     def test_unsupported_multimodal_content_does_not_silently_disappear(self):
-        with self.assertRaisesRegex(ValueError, "text messages only"):
-            prepare_messages([dict(role="user", content=[dict(type="image_url")])], NS)
+        # An image part that cannot be sent leaves a visible note instead of vanishing.
+        rows = prepare_messages([dict(role="user", content=[dict(type="image_url")])], NS)
+        self.assertIn("Image omitted", rows[0].content)
+        self.assertEqual(rows[0].images, [])
+
+    def test_data_url_images_are_kept_for_user_and_tool(self):
+        png = "iVBORw0KGgo="
+        part = dict(type="image_url", image_url=dict(url=f"data:image/png;base64,{png}"))
+        rows = prepare_messages([dict(role="user", content=[dict(type="text", text="see"), part]),
+                                 dict(role="system", content=[part])], NS)
+        self.assertEqual(rows[0].content, "see")
+        self.assertEqual(rows[0].images, [dict(data=png, mime_type="image/png")])
+        self.assertEqual(rows[1].images, [])
+        self.assertIn("Image omitted", rows[1].content)
+        remote = dict(type="image_url", image_url=dict(url="https://example.com/x.png"))
+        self.assertEqual(prepare_messages([dict(role="user", content=[remote])], NS)[0].images, [])
 
 
 class StableCommandKeyTest(unittest.TestCase):
