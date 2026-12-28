@@ -25,6 +25,9 @@ jobs:
           - os: ubuntu-latest
             vibe: "3.2.8"
             lock: ci/requirements-vibe-3.2.8.txt
+          - os: ubuntu-latest
+            vibe: "3.2.9"
+            lock: ci/requirements-vibe-3.2.9.txt
     steps:
       - name: Check out the plugin
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -34,7 +34,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SUPPORTED_VERSION = "3.2.7"
-VALIDATED_VERSIONS = ("9.9.9",) if os.environ.get("FAKE_MODE") == "unvalidated" else (SUPPORTED_VERSION, "3.2.8")
+VALIDATED_VERSIONS = (("9.9.9",) if os.environ.get("FAKE_MODE") == "unvalidated"
+                      else (SUPPORTED_VERSION, "3.2.8", "3.2.9"))
 REQUIRED_SYMBOLS = ("fake.one:A", "fake.two:B.c", "fake.three:D")
 
 
@@ -95,7 +96,7 @@ if __name__ == "__main__":
 '''
 
 
-VALIDATED_VIBE = ("3.2.7", "3.2.8")
+VALIDATED_VIBE = ("3.2.7", "3.2.8", "3.2.9")
 
 
 def installed_vibe(test):

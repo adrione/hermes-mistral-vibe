@@ -466,7 +466,7 @@ class Launcher3Test(SignInCase):
         # the doctor's internals line, and the test job's matrix of Vibe versions and locks; __init__.py changed again
         # in r12. The matrix rows are Ubuntu only.
         expected = {
-            ".github/workflows/ci.yml": "4d2179a549f7c0194bb2daff41539645b2c359450fd4984b02154b121edd760f",
+            ".github/workflows/ci.yml": "7468ce4829462e75d39644a0f9a61fcba5b7f31d2b930cf1fd43d36fa4b51220",
         }
         self.assertEqual(len(expected), 1)
         for rel, digest in expected.items():

@@ -14,10 +14,10 @@ ABOUT = (
     "\n"
     "What the fork changes:\n"
     "\n"
-    "- Runs on Mistral Vibe 3.2.7 or 3.2.8 through Vibe's unified runtime. Vibe 2.24.5, which upstream pins, is no longer supported.\n"
+    "- Runs on Mistral Vibe 3.2.7, 3.2.8 or 3.2.9 through Vibe's unified runtime. Vibe 2.24.5, which upstream pins, is no longer supported.\n"
     "- Lists the models the signed-in Vibe offers and refuses any other model before calling Mistral. Hermes gets the context window of seven known models.\n"
     "- Passes the HTTP status of a Mistral failure to Hermes, so that Hermes can classify it (`auth`, `billing`, `rate_limit`, `server_error` and others) and choose how to recover, also when Mistral reports the failure inside a reply that had already started streaming.\n"
-    "- Applies a temperature Hermes sends, from 0 to 1.5, except to models that pick their own sampling, such as `mistral-large-4-0`; Vibe 3.2.8 also counts `mistral-5-0-flash` and `mistral-5-0-nano` among them and then sends them no temperature at all. Hermes Agent 1.0.7 sends one for some of its auxiliary tasks, not for the conversation itself.\n"
+    "- Applies a temperature Hermes sends, from 0 to 1.5, except to models that pick their own sampling, such as `mistral-large-4-0`; Vibe 3.2.8 and 3.2.9 also count `mistral-5-0-flash` and `mistral-5-0-nano` among them and then send them no temperature at all. Hermes Agent 1.0.7 sends one for some of its auxiliary tasks, not for the conversation itself.\n"
     "- Applies the reasoning effort set in Hermes (`/reasoning`, or `agent.reasoning_effort`), on the levels each model offers (thinking off gives the lowest level of a model that cannot turn reasoning off); without one, Vibe's default (`high`) applies.\n"
     "- Declares to Hermes the reasoning levels Vibe announces for each model (see Install). Hermes Agent 1.0.7 offers them in `hermes model`; its `/reasoning` command and the app still offer every level.\n"
     "- Bounds each call by the time windows listed under Timeouts, and reports a timeout to Hermes when one of these windows expired, not when one of Vibe's own stall limits ends a reply.\n"
@@ -25,12 +25,12 @@ ABOUT = (
     "- Starts Vibe with an allowlist of environment variables, so that other providers' keys and Hermes' own variables do not reach it, and adds `./vibe-acp-local --doctor`, `./vibe-acp-local --sign-in` (which can use a device code on a machine without a screen) and `./vibe-acp-local --sign-out`.\n"
     "- Looks for the plugin's Vibe in a folder of the plugin's own, `~/.local/share/hermes-mistral-acp/tools`, never among uv tools, and gives that Vibe a sign-in folder of the plugin's own, `~/.local/share/hermes-mistral-acp/vibe-home`, as its `VIBE_HOME`, which the launcher sets for that Vibe alone; `MISTRAL_ACP_VIBE_TOOL_DIR` and `MISTRAL_ACP_VIBE_HOME` name other folders, and an install that set `VIBE_HOME` keeps it. When that Vibe is missing or cannot start, Hermes shows one message that names `vibe-acp-local --doctor` and does not retry. `--sign-in` uses Vibe's device code unless `VIBE_CLI_OIDC_FLOW` says otherwise. When Vibe is not signed in, Hermes' message names `vibe-acp-local --sign-in`.\n"
     "- Keeps one cache affinity per Hermes conversation, closes each Vibe session at the end of its turn, replaces a warm process after 500 turns, and logs one usage line per successful model call.\n"
-    "- Adds contract tests that run the real Vibe 3.2.7 and 3.2.8 wheels against a local fake Mistral server, and a GitHub Actions workflow.\n"
+    "- Adds contract tests that run the real Vibe 3.2.7, 3.2.8 and 3.2.9 wheels against a local fake Mistral server, and a GitHub Actions workflow.\n"
     "\n"
     "Status and known limits:\n"
     "\n"
-    "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.\n"
-    "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7 or 3.2.8.\n"
+    "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.\n"
+    "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7, 3.2.8 or 3.2.9.\n"
     "- Image inputs are not supported.\n"
     "- Billing on a Mistral Vibe subscription is not guaranteed: see Billing below.\n"
     "- A network failure that lasts a whole turn can lead to 18 calls, measured with Hermes Agent 1.0.7 (see Errors below).\n"
@@ -38,11 +38,12 @@ ABOUT = (
     "How it was made: Hermes Agent ran the work and wrote the briefs and the prompts. Mistral Vibe (model Mistral 5 Flash) wrote the code and the tests into the repository; most prompts gave it the exact text to write. Every change was checked by the tests and reviewed adversarially by OpenAI Codex before it was committed: the 13 reviews that made the changes above took 19 Codex passes and found 7 issues, all fixed. After them the plugin had 354 tests; upstream had 28. The plugin was also tried for real through Hermes Agent 1.0.7 on a Mistral Vibe subscription. Docstrings and comments refer to review rounds (such as r11) and to criteria of review briefs (such as N7) that are not published.\n"
 )
 TAGLINE_START = "A community model provider that uses the local Mistral Vibe CLI over Agent Client Protocol (ACP)."
-REQUIRES = ("Requires Hermes Agent (tested with **1.0.7**) and **Mistral Vibe 3.2.7** or **3.2.8**, the only Vibe "
-            "versions validated with this plugin; Vibe 2.24.5 is no longer supported. The release was tested on "
+REQUIRES = ("Requires Hermes Agent (tested with **1.0.7**) and **Mistral Vibe 3.2.7**, **3.2.8** or **3.2.9**, "
+            "the only Vibe versions validated with this plugin; Vibe 2.24.5 is no longer supported. The release was tested on "
             "macOS. Install one of these exact versions and sign in to Vibe first. The block below installs 3.2.7, "
-            "the version tried with a Mistral account; to install 3.2.8 instead, write `requirements-vibe-3.2.8.txt` "
-            "in place of `requirements-vibe.txt` in its last line:")
+            "the version tried with a Mistral account; to install 3.2.8 or 3.2.9 instead, write "
+            "`requirements-vibe-3.2.8.txt` or `requirements-vibe-3.2.9.txt` in place of "
+            "`requirements-vibe.txt` in its last line:")
 INSTALL_LINE = "hermes plugins install adrione/hermes-mistral-vibe --enable"
 UPSTREAM_SENTENCE = ("`hermes plugins install Thorballer/hermes-mistral-acp` installs the upstream plugin instead, "
                      "which needs Mistral Vibe 2.24.5.")
@@ -62,8 +63,9 @@ SESSION_FOLDERS = ("- Vibe 3.2.7 keeps a small folder for every turn under `logs
                    "`VIBE_HOME` (a few kilobytes each) and does not remove it. You can delete that `data` folder "
                    "while Hermes is stopped.")
 
-# The ten README sentences this change edits, as (before, after) pairs: each `after` occurs once, and undoing
-# the ten gives back the README the change started from, whose sha256 is README_BEFORE_SHA256.
+# The ten README sentences that first named Vibe 3.2.8, as (before, after) pairs: with the later edits below undone,
+# each `after` occurs once, and undoing the ten gives back the README they started from, whose sha256 is
+# README_BEFORE_SHA256.
 README_EDITS = [
     ("- Runs on Mistral Vibe 3.2.7 through Vibe's unified runtime.",
      "- Runs on Mistral Vibe 3.2.7 or 3.2.8 through Vibe's unified runtime."),
@@ -111,6 +113,51 @@ README_CI_EDITS = [
      "macOS, the tests are run outside the workflow."),
 ]
 README_CI_BEFORE_SHA256 = "263fde49e97dcf388b07c1ad07342540e3d76f92b6d0e379bb8cdb4b73bdc0dc"
+# The eleven README texts that name Vibe 3.2.9 beside 3.2.7 and 3.2.8, as (before, after) pairs: undoing them
+# gives back the README of the sentence above, whose sha256 is README_VIBE_329_BEFORE_SHA256.
+README_VIBE_329_EDITS = [
+    ("- Runs on Mistral Vibe 3.2.7 or 3.2.8 through Vibe's unified runtime.",
+     "- Runs on Mistral Vibe 3.2.7, 3.2.8 or 3.2.9 through Vibe's unified runtime."),
+    ("; Vibe 3.2.8 also counts `mistral-5-0-flash` and `mistral-5-0-nano` among them and then sends them "
+     "no temperature at all.",
+     "; Vibe 3.2.8 and 3.2.9 also count `mistral-5-0-flash` and `mistral-5-0-nano` among them and then "
+     "send them no temperature at all."),
+    ("- Adds contract tests that run the real Vibe 3.2.7 and 3.2.8 wheels against a local fake Mistral "
+     "server",
+     "- Adds contract tests that run the real Vibe 3.2.7, 3.2.8 and 3.2.9 wheels against a local fake "
+     "Mistral server"),
+    ("Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account.",
+     "Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on macOS, not with a Mistral "
+     "account."),
+    ("- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7 or 3.2.8.",
+     "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7, 3.2.8 or 3.2.9."),
+    ("and **Mistral Vibe 3.2.7** or **3.2.8**, the only Vibe versions validated with this plugin;",
+     "and **Mistral Vibe 3.2.7**, **3.2.8** or **3.2.9**, the only Vibe versions validated with this "
+     "plugin;"),
+    ("to install 3.2.8 instead, write `requirements-vibe-3.2.8.txt` in place of `requirements-vibe.txt` in "
+     "its last line:",
+     "to install 3.2.8 or 3.2.9 instead, write `requirements-vibe-3.2.8.txt` or "
+     "`requirements-vibe-3.2.9.txt` in place of `requirements-vibe.txt` in its last line:"),
+    ("the plugin refuses to start on any version but 3.2.7 and 3.2.8.",
+     "the plugin refuses to start on any version but 3.2.7, 3.2.8 and 3.2.9."),
+    ("starts the real launcher on the Vibe, 3.2.7 or 3.2.8, of the Python that runs them,",
+     "starts the real launcher on the Vibe, 3.2.7, 3.2.8 or 3.2.9, of the Python that runs them,"),
+    ("once with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`) and once with the hashed Vibe "
+     "3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`); on macOS,",
+     "once with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`), once with the hashed Vibe 3.2.8 "
+     "wheel (`ci/requirements-vibe-3.2.8.txt`) and once with the hashed Vibe 3.2.9 wheel "
+     "(`ci/requirements-vibe-3.2.9.txt`); on macOS,"),
+    ("and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7 and 3.2.8.",
+     "and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7, 3.2.8 and 3.2.9."),
+]
+README_VIBE_329_BEFORE_SHA256 = "d2976d43dce682145e1499af336fc31f2f99a805275353881213a80b2e15ec76"
+
+
+def undo(text, edits):
+    """`text` with the (before, after) pairs of `edits` undone, the last pair first."""
+    for old, new in reversed(edits):
+        text = text.replace(new, old)
+    return text
 
 
 class ReadmeForkTest(unittest.TestCase):
@@ -171,10 +218,11 @@ class ReadmeForkTest(unittest.TestCase):
         self.assertEqual(self.text.count(SESSION_FOLDERS), 1)
 
     def test_vibe_versions_edits(self):
-        """The ten sentences on the Vibe versions, each once, and nothing else of the README changed but the sentence
-        on where the workflow runs (README_CI_EDITS, undone first)."""
+        """The ten sentences on Vibe 3.2.7 and 3.2.8, each once, and nothing else of the README changed but the later
+        edits, undone first: the texts that name Vibe 3.2.9 (README_VIBE_329_EDITS), then the sentence on where
+        the workflow runs (README_CI_EDITS)."""
         self.assertEqual(len(README_EDITS), 10)
-        before = self.text
+        before = undo(self.text, README_VIBE_329_EDITS)
         for old, new in README_CI_EDITS:
             before = before.replace(new, old)
         for old, new in reversed(README_EDITS):
@@ -185,17 +233,29 @@ class ReadmeForkTest(unittest.TestCase):
 
 
     def test_ci_sentence_edit(self):
-        """The sentence on where the workflow runs (on Ubuntu with both hashed Vibe wheels; on macOS, the tests run
-        outside the workflow): once, in `## Development`, the old sentence gone, and nothing else of the README
-        changed."""
+        """The sentence on where the workflow runs (on Ubuntu with the hashed Vibe wheels; on macOS, the tests run
+        outside the workflow): with the texts that name Vibe 3.2.9 undone, once, in `## Development`, the old
+        sentence gone, and nothing else of the README changed."""
         self.assertEqual(len(README_CI_EDITS), 1)
         old, new = README_CI_EDITS[0]
-        self.assertEqual(self.text.count(new), 1)
-        self.assertEqual(self.text.count(old), 0)
-        self.assertIn(new, self.text.split("\n## Development\n", 1)[1])
+        text = undo(self.text, README_VIBE_329_EDITS)
+        self.assertEqual(text.count(new), 1)
+        self.assertEqual(text.count(old), 0)
+        self.assertIn(new, text.split("\n## Development\n", 1)[1])
         self.assertNotIn("Ubuntu and macOS", self.text)
-        before = self.text.replace(new, old)
+        before = text.replace(new, old)
         self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_CI_BEFORE_SHA256)
+
+    def test_vibe_329_edits(self):
+        """The eleven texts that name Vibe 3.2.9, each once, the ones they replace gone, and nothing else of the README
+        changed."""
+        self.assertEqual(len(README_VIBE_329_EDITS), 11)
+        for old, new in README_VIBE_329_EDITS:
+            with self.subTest(text=new[:60]):
+                self.assertEqual(self.text.count(new), 1)
+                self.assertEqual(self.text.count(old), 0)
+        before = undo(self.text, README_VIBE_329_EDITS)
+        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_VIBE_329_BEFORE_SHA256)
 
 
 if __name__ == "__main__":

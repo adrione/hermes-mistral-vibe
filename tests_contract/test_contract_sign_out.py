@@ -49,11 +49,11 @@ from vibe.setup.auth._auth_mechanism import AuthMechanism, write_persisted_auth_
 from vibe.setup.auth._oidc_config import OidcConfig
 from vibe.setup.auth._oidc_credentials import OidcCredentialStore, OidcTokens
 
-# Vibe 3.2.8 no longer has from_env's require_flag keyword (nor reads VIBE_CLI_OIDC_ENABLED).
+# From Vibe 3.2.8 on, from_env has no require_flag keyword (and VIBE_CLI_OIDC_ENABLED is not read).
 installed = version("mistral-vibe")
 if installed == "3.2.7":
     config = OidcConfig.from_env(require_flag=False)
-elif installed == "3.2.8":
+elif installed in ("3.2.8", "3.2.9"):
     config = OidcConfig.from_env()
 else:
     raise SystemExit("Mistral Vibe " + installed + " is not validated")

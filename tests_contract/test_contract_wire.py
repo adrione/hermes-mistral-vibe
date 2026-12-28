@@ -61,7 +61,7 @@ backend = "mistral"
 browser_auth_base_url = "{base}"
 browser_auth_api_base_url = "{base}"
 """
-VALIDATED_VIBE = ("3.2.7", "3.2.8")
+VALIDATED_VIBE = ("3.2.7", "3.2.8", "3.2.9")
 
 
 def installed_vibe(test):

@@ -10,9 +10,11 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 REQUIREMENTS = ROOT / "ci" / "requirements-vibe.txt"
 REQUIREMENTS_328 = ROOT / "ci" / "requirements-vibe-3.2.8.txt"
+REQUIREMENTS_329 = ROOT / "ci" / "requirements-vibe-3.2.9.txt"
 README = ROOT / "README.md"
 REQUIREMENTS_SHA256 = "0185de68b9da672ce062f01f835a3ed56c18cb49369dd20b1fee626ae04f1775"
 REQUIREMENTS_328_SHA256 = "dec91017a91ce566fad086510861c0551fa9e203316531100f25687b75f28f4c"
+REQUIREMENTS_329_SHA256 = "4d2046105d51a114ace94c0d4b7b5066ef1419797f3acd2bebc6d11e559a730b"
 HERMES_COMMIT = "364f6582025d4c9c85690e1030924699f175b02d"
 PINS = {
     "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
@@ -122,6 +124,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(job["strategy"]["matrix"], {"include": [
             {"os": "ubuntu-latest", "vibe": "3.2.7", "lock": "ci/requirements-vibe.txt"},
             {"os": "ubuntu-latest", "vibe": "3.2.8", "lock": "ci/requirements-vibe-3.2.8.txt"},
+            {"os": "ubuntu-latest", "vibe": "3.2.9", "lock": "ci/requirements-vibe-3.2.9.txt"},
         ]})
         self.assertEqual(job["timeout-minutes"], 20)
         steps = job["steps"]
@@ -197,6 +200,7 @@ class WorkflowTest(unittest.TestCase):
     def test_requirements_copy(self):
         self.assertEqual(hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest(), REQUIREMENTS_SHA256)
         self.assertEqual(hashlib.sha256(REQUIREMENTS_328.read_bytes()).hexdigest(), REQUIREMENTS_328_SHA256)
+        self.assertEqual(hashlib.sha256(REQUIREMENTS_329.read_bytes()).hexdigest(), REQUIREMENTS_329_SHA256)
 
     def test_readme_development_section(self):
         text = README.read_text(encoding="utf-8")
@@ -208,7 +212,8 @@ class WorkflowTest(unittest.TestCase):
                 self.assertIn(expected, lines)
         for phrase in (".github/workflows/ci.yml", "on Ubuntu for every push", "needs no secret", "nightly job",
                        "allowed to fail", "./vibe-acp-local --doctor", "ci/requirements-vibe.txt",
-                       "ci/requirements-vibe-3.2.8.txt", "on macOS, the tests are run outside the workflow",
+                       "ci/requirements-vibe-3.2.8.txt", "ci/requirements-vibe-3.2.9.txt",
+                       "on macOS, the tests are run outside the workflow",
                        "`uv sync --frozen --no-dev --python 3.14`"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

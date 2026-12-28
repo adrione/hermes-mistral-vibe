@@ -28,8 +28,8 @@ for _row in CATALOG:
 LEVELS = {row["id"]: row["parameters"]["reasoning"] for row in fake_catalog.REAL7}
 
 # C1: (model, temperature sent or None) -> the body's temperature ("absent": no key), for each Vibe version.
-# Vibe 3.2.8 counts mistral-5-0-flash and mistral-5-0-nano among the models that pick their own sampling and
-# sends them no temperature at all.
+# Vibe 3.2.8 and 3.2.9 count mistral-5-0-flash and mistral-5-0-nano among the models that pick their own
+# sampling and send them no temperature at all.
 TEMPERATURES = {
     "3.2.7": [
         ("mistral-5-0-flash", None, 0.7),
@@ -54,6 +54,7 @@ TEMPERATURES = {
         ("mistral-medium-latest", 0.2, 0.2),
     ],
 }
+TEMPERATURES["3.2.9"] = list(TEMPERATURES["3.2.8"])
 
 # C4: the body's reasoning_effort for each word Hermes sends (None: no `reasoning` param), per model.
 WORDS = (None, "none", "minimal", "low", "medium", "high", "xhigh", "max")

@@ -218,7 +218,7 @@ class DoctorFunctionsTest(unittest.TestCase):
         self.assertEqual(self.doctor.check_python(), ("OK", "vibe-python", sys.executable))
 
     def test_check_version(self):
-        for installed in ("3.2.7", "3.2.8"):
+        for installed in ("3.2.7", "3.2.8", "3.2.9"):
             with self.subTest(installed=installed):
                 version_of = Mock(return_value=installed)
                 self.assertEqual(
@@ -228,14 +228,15 @@ class DoctorFunctionsTest(unittest.TestCase):
                 version_of.assert_called_once_with("mistral-vibe")
         self.assertEqual(
             self.doctor.check_version(Mock(return_value="2.24.5")),
-            ("FAIL", "vibe-version", "2.24.5 (validated: 3.2.7, 3.2.8)"),
+            ("FAIL", "vibe-version", "2.24.5 (validated: 3.2.7, 3.2.8, 3.2.9)"),
         )
-        for near in ("3.2.6", "3.2.9", "3.2.70", "3.2.80", "3.2.7.post1", "3.2.8.post1", "3.2.8rc1", "3.2",
-                     "3.2.8 ", "v3.2.8", "3.2.7, 3.2.8", "3.3.0", "2.24.5", "3.2.7 "):
+        for near in ("3.2.6", "3.2.10", "3.2.70", "3.2.80", "3.2.90", "3.2.7.post1", "3.2.8.post1", "3.2.9.post1",
+                     "3.2.8rc1", "3.2.9rc1", "3.2", "3.2.8 ", "3.2.9 ", "v3.2.8", "v3.2.9", "3.2.7, 3.2.8",
+                     "3.2.8, 3.2.9", "3.2.7, 3.2.8, 3.2.9", "3.3.0", "2.24.5", "3.2.7 "):
             with self.subTest(installed=near):
                 self.assertEqual(
                     self.doctor.check_version(Mock(return_value=near)),
-                    ("FAIL", "vibe-version", f"{near} (validated: 3.2.7, 3.2.8)"),
+                    ("FAIL", "vibe-version", f"{near} (validated: 3.2.7, 3.2.8, 3.2.9)"),
                 )
         self.assertEqual(
             self.doctor.check_version(Mock(side_effect=PackageNotFoundError("mistral-vibe"))),

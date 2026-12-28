@@ -33,11 +33,12 @@ REAL7_LEVELS = {
 REAL7_IDS = list(REAL7_LEVELS)
 # A copy of REAL7 in which Mistral's catalog gives no `reasoning` for mistral-5-0-flash and a level of the model's own
 # for zai-glm-5-3 (Vibe keeps it as written, and the plugin declares nothing for it). For mistral-5-0-flash, Vibe 3.2.7
-# then offers its default five (nothing declared); Vibe 3.2.8 knows the Mistral 5 models and offers off, low, high
-# and max, which the plugin declares with Vibe's off as Hermes' none. Per version: (offered, declared or None).
+# then offers its default five (nothing declared); Vibe 3.2.8 and 3.2.9 know the Mistral 5 models and offer off,
+# low, high and max, which the plugin declares with Vibe's off as Hermes' none. Per version: (offered, declared or None).
 UNANNOUNCED_FLASH = {
     "3.2.7": (["off", "low", "medium", "high", "max"], None),
     "3.2.8": (["off", "low", "high", "max"], ("none", "low", "high", "max")),
+    "3.2.9": (["off", "low", "high", "max"], ("none", "low", "high", "max")),
 }
 UNANNOUNCED = copy.deepcopy(fake_catalog.REAL7)
 for _row in UNANNOUNCED:
