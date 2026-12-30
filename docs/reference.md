@@ -1,0 +1,245 @@
+# Mistral Vibe ACP for Hermes Agent: reference
+
+The details behind the [README](../README.md), which installs the plugin step by step.
+
+A community model provider that uses the local Mistral Vibe CLI over Agent Client Protocol (ACP). Hermes owns the conversation, structured tool calls, approvals, execution and streaming display. This is an independent integration, not endorsed by Mistral or Nous Research. It does not use the separate `mistral-vibe` HTTP plugin.
+
+## About this fork
+
+This is an unofficial community fork of [Thorballer/hermes-mistral-acp](https://github.com/Thorballer/hermes-mistral-acp). It is not affiliated with or endorsed by Mistral AI or Nous Research. The upstream history, its MIT license and its copyright notice are kept; the commits on top of upstream `9afaa3e` are this fork's changes. The plugin's internal name is still `mistral-acp`, so it installs into the same folder as the upstream plugin.
+
+To install this fork, follow Install below. `hermes plugins install Thorballer/hermes-mistral-acp` installs the upstream plugin instead, which needs Mistral Vibe 2.24.5.
+
+What the fork changes:
+
+- Runs on Mistral Vibe 3.2.7, 3.2.8 or 3.2.9 through Vibe's unified runtime. Vibe 2.24.5, which upstream pins, is no longer supported.
+- Lists the models the signed-in Vibe offers and refuses any other model before calling Mistral. Hermes gets the context window of seven known models.
+- Passes the HTTP status of a Mistral failure to Hermes, so that Hermes can classify it (`auth`, `billing`, `rate_limit`, `server_error` and others) and choose how to recover, also when Mistral reports the failure inside a reply that had already started streaming.
+- Applies a temperature Hermes sends, from 0 to 1.5, except to models that pick their own sampling, such as `mistral-large-4-0`; Vibe 3.2.8 and 3.2.9 also count `mistral-5-0-flash` and `mistral-5-0-nano` among them and then send them no temperature at all. Hermes Agent 1.0.7 sends one for some of its auxiliary tasks, not for the conversation itself.
+- Applies the reasoning effort set in Hermes (`/reasoning`, or `agent.reasoning_effort`), on the levels each model offers (thinking off gives the lowest level of a model that cannot turn reasoning off); without one, Vibe's default (`high`) applies.
+- Declares to Hermes the reasoning levels Vibe announces for each model (see Install). Hermes Agent 1.0.7 offers them in `hermes model`; its `/reasoning` command and the app still offer every level.
+- Bounds each call by the time windows listed under Timeouts, and reports a timeout to Hermes when one of these windows expired, not when one of Vibe's own stall limits ends a reply.
+- Makes `--hermes-native` a real switch between native and stock modes, based on Thorballer/hermes-mistral-acp#2 by kyoto-aircon.
+- Starts Vibe with an allowlist of environment variables, so that other providers' keys and Hermes' own variables do not reach it, and adds `./vibe-acp-local --doctor`, `./vibe-acp-local --sign-in` (which can use a device code on a machine without a screen) and `./vibe-acp-local --sign-out`.
+- Looks for the plugin's Vibe in a folder of the plugin's own, `~/.local/share/hermes-mistral-acp/tools`, never among uv tools, and gives that Vibe a sign-in folder of the plugin's own, `~/.local/share/hermes-mistral-acp/vibe-home`, as its `VIBE_HOME`, which the launcher sets for that Vibe alone; `MISTRAL_ACP_VIBE_TOOL_DIR` and `MISTRAL_ACP_VIBE_HOME` name other folders, and an install that set `VIBE_HOME` keeps it. When that Vibe is missing or cannot start, Hermes shows one message that names `vibe-acp-local --doctor` and does not retry. `--sign-in` uses Vibe's device code unless `VIBE_CLI_OIDC_FLOW` says otherwise. When Vibe is not signed in, Hermes' message names `vibe-acp-local --sign-in`.
+- Keeps one cache affinity per Hermes conversation, closes each Vibe session at the end of its turn, replaces a warm process after 500 turns, and logs one usage line per successful model call.
+- Adds contract tests that run the real Vibe 3.2.7, 3.2.8 and 3.2.9 wheels against a local fake Mistral server, and a GitHub Actions workflow.
+
+Status and known limits:
+
+- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.9 was also tried with a Mistral account, on macOS with Hermes Agent 1.1.1; Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.
+- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7, 3.2.8 or 3.2.9.
+- Image inputs: a base64 data URL (PNG, JPEG, WebP or GIF, at most 10 MiB of base64 data per image) in an `image_url` part of a user message or a tool result is sent to Mistral, at its place in the message; Vibe keeps the 8 most recent images of a request. Links and file paths are never opened. An image that is not sent leaves a text note that says why. Vibe does not announce which models take images, so the plugin declares no vision support, and by default Hermes describes an attached image with its own vision tool first. To send images to the model itself, set `supports_vision: true` in Hermes' `config.yaml`, under `model` or, for one model, under its name in `providers.mistral-acp.models`; `agent.image_input_mode: native` alone is not enough (measured with Hermes 1.1.1: the image is still replaced by a description). When Mistral answers HTTP 400 "Image input is not enabled for this model", that call is sent once more with a text note in place of each image. Measured with the local fake Mistral server; sending an image was also tried with a Mistral account (see Images below).
+- Billing on a Mistral Vibe subscription is not guaranteed: see Billing below.
+- A network failure that lasts a whole turn can lead to 18 calls, measured with Hermes Agent 1.0.7 (see Errors below).
+
+How it was made: Hermes Agent ran the work and wrote the briefs and the prompts. Mistral Vibe (model Mistral 5 Flash) wrote the code and the tests into the repository; most prompts gave it the exact text to write. Every change was checked by the tests and reviewed adversarially by OpenAI Codex before it was committed: the 13 reviews that made the changes above took 19 Codex passes and found 7 issues, all fixed. After them the plugin had 354 tests; upstream had 28. The plugin was also tried for real through Hermes Agent 1.0.7 on a Mistral Vibe subscription. Docstrings and comments refer to review rounds (such as r11) and to criteria of review briefs (such as N7) that are not published.
+
+## Install
+
+Requires Hermes Agent (tested with **1.0.7**) and **Mistral Vibe 3.2.7**, **3.2.8** or **3.2.9**, the only Vibe versions validated with this plugin; Vibe 2.24.5 is no longer supported. The release was tested on macOS. Install one of these exact versions and sign in to Vibe first. The block below installs 3.2.7; the README installs 3.2.9. Both were tried with a Mistral account, 3.2.8 was not. To install 3.2.8 or 3.2.9 instead, write `requirements-vibe-3.2.8.txt` or `requirements-vibe-3.2.9.txt` in place of `requirements-vibe.txt` in its last line:
+
+```sh
+hermes plugins install adrione/hermes-mistral-vibe --enable
+VIBE_TOOLS="$HOME/.local/share/hermes-mistral-acp/tools"
+python3.12 -m venv "$VIBE_TOOLS/mistral-vibe"
+"$VIBE_TOOLS/mistral-vibe/bin/python" -m pip install --require-hashes \
+  -r "$HOME/.hermes/plugins/mistral-acp/ci/requirements-vibe.txt"
+```
+
+### Folders and variables
+
+The block installs the plugin first: `ci/requirements-vibe.txt` is a file of the installed plugin's folder (`~/.hermes/plugins/mistral-acp/` for the default Hermes home). It then installs Vibe 3.2.7 in a virtual environment of its own, which leaves any `mistral-vibe` uv tool alone, in the folder where the launcher looks for Vibe, so that no variable is needed. When `XDG_DATA_HOME` is set to an absolute path, the launcher looks in `$XDG_DATA_HOME/hermes-mistral-acp/tools` instead: set `VIBE_TOOLS` to that folder in the block. To keep Vibe in another folder, set `MISTRAL_ACP_VIBE_TOOL_DIR` to it (the absolute path, the folder that contains `mistral-vibe/bin/python`) in the environment Hermes runs in and in the shell you sign in from: the launcher reads it before Vibe starts, and Vibe itself does not receive it. Sign in with `./vibe-acp-local --sign-in` from the plugin's folder (see `## Machine without a screen`), rather than `vibe --setup`. Vibe keeps its sign-in, settings and caches in `~/.local/share/hermes-mistral-acp/vibe-home` (`$XDG_DATA_HOME/hermes-mistral-acp/vibe-home` when `XDG_DATA_HOME` is set to an absolute path), which the launcher gives to this Vibe as `VIBE_HOME`, and to no other program started by Hermes. To keep it in another folder, set `MISTRAL_ACP_VIBE_HOME` to it (an absolute path), in both places. An install that set `VIBE_HOME` for this plugin keeps its sign-in: without `MISTRAL_ACP_VIBE_HOME` the launcher still uses `VIBE_HOME`. To stop other Vibe processes started from Hermes from receiving that folder, rename `VIBE_HOME` to `MISTRAL_ACP_VIBE_HOME`, or remove it when it names the default folder above, and restart Hermes. An install that set `MISTRAL_ACP_VIBE_TOOL_DIR` without `VIBE_HOME` kept its sign-in in `~/.vibe`; it now uses the default folder above: sign in again, or set `MISTRAL_ACP_VIBE_HOME` to the absolute path of that `~/.vibe`. The launcher looks for Vibe in `MISTRAL_ACP_VIBE_TOOL_DIR` when it is set, else in `~/.local/share/hermes-mistral-acp/tools` (or its `XDG_DATA_HOME` form above), and nowhere else, uv tools included: when Vibe is not there, or cannot start, the turn stops at once and Hermes shows a message that names `vibe-acp-local --doctor` (see `## Errors`).
+
+A Vibe installed as a uv tool is used only when `MISTRAL_ACP_VIBE_TOOL_DIR` names uv's tool folder, the one `uv tool dir` prints. `uv tool install mistral-vibe==3.2.7` replaces any `mistral-vibe` uv tool already installed, and an update of that tool replaces 3.2.7. The launcher gives that Vibe the sign-in folder described above, not `~/.vibe`: to keep the sign-in it already has in `~/.vibe`, which any other Vibe of the account also uses, also set `MISTRAL_ACP_VIBE_HOME` to the absolute path of that `~/.vibe`. Sign in with `./vibe-acp-local --sign-in` rather than `vibe --setup`: `vibe --setup` may keep the sign-in in the system keychain, which the plugin's Vibe does not read.
+
+Vibe offers to update itself, and an update replaces the version you installed: the plugin refuses to start on any version but 3.2.7, 3.2.8 and 3.2.9. Turn that prompt off with `enable_update_checks = false` in Vibe's config (`config.toml` in `VIBE_HOME`). To try an unvalidated Vibe version anyway, set `MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE=1` in the environment Hermes runs in: the launcher still checks that every Vibe internal it patches or calls is present, refuses to start otherwise, and prints a warning line when it runs. An unvalidated version may behave differently even when every internal is present.
+
+### Models
+
+Select **Mistral Vibe (subscription)** in `/model`, or use `hermes -z 'Reply with OK.' --provider mistral-acp -m mistral-5-0-flash`. For this provider Hermes lists the models the signed-in Vibe 3.2.7 offers, under the ids Vibe gives them: on the account we tested, seven models, among them `mistral-large-4-0` (Vibe's default model) and `mistral-5-0-flash` (Mistral 5 Flash). `hermes model` also shows the name Vibe gives each model, such as `Mistral 5 Flash (Preview)`; `/model` and the app show the ids. Without `-m`, Vibe's own default model answers. Give `-m` one of the listed ids exactly: an alias that Vibe itself accepts, such as `mistral-5-flash`, is refused like any model Vibe does not list. A model Vibe does not offer is refused before any call to Mistral, with Hermes' `model_not_found` verdict, rather than silently switched; the refusal message lists the ids Vibe offers.
+
+To build that list, the plugin starts the same launcher as for a turn, in the local launch profile only, opens one ACP session, reads the model list of Vibe's answer and stops the process: no prompt is sent and no model is called. It keeps a model id only when it has 1 to 80 characters among letters, digits and `._:/-`, keeps at most 32 models, and keeps Vibe's name for a model only when it is printable ASCII of at most 80 characters. The plugin writes none of it to disk; Hermes keeps the ids in its model cache (`provider_models_cache.json` in its home) for an hour, and `/model --refresh` asks Vibe again. When Vibe is not signed in, does not start, or offers only its built-in default (offline before Vibe has kept Mistral's catalog), Hermes lists `mistral-large-4-0` alone. Vibe keeps Mistral's catalog in `VIBE_HOME` and refreshes it in the background, so a model Mistral adds or removes can take a second refresh to show, and Hermes' cache does not notice a sign-in to another account before the hour ends or a refresh.
+
+### Context windows
+
+Hermes uses a context window for the seven models of that account: 262,144 tokens for `mistral-medium-latest` and 400,000 for the six others. Each is the model's `max_context_length` in Mistral's catalog, capped at the 400,000-token compaction threshold Vibe 3.2.7 reported for its own conversations on that account. Vibe enforces neither number on this transport; Mistral's servers enforce the real limit. For any other model Hermes uses its default window and logs a warning.
+
+### Reasoning levels
+
+Vibe also announces the reasoning levels of each model it offers: on the account we tested, `low`, `high` and `max` for `mistral-5-0-flash`, `low`, `medium` and `high` for `mistral-large-4-0`, and `off` and `high` for `mistral-medium-latest`. The plugin declares these levels to Hermes for each model of the list, with Vibe's `off` as Hermes' `none`, in the three places Hermes reads them from a provider plugin: `reasoning_efforts` in the profile's per-model `model_capabilities`, its `supported_reasoning_efforts()` answer, and its `setup_reasoning_efforts`, which leaves `none` out. It declares nothing for a model whose levels Vibe does not announce, or announces only as its default set of five, and nothing until the plugin has listed the models in the running Hermes process, which can wait up to an hour after Hermes starts while Hermes uses its model cache; Hermes then offers every level for that model, as before. Hermes Agent 1.0.7 uses only `setup_reasoning_efforts`: after a model is picked, `hermes model` offers that model's levels and Disable reasoning. Its `/reasoning` command and the app's reasoning menu still offer every level. The declarations change nothing that the plugin sends to Vibe: for each level set in Hermes, it sends the same word as before, and Vibe applies the nearest level the model offers. Hermes 1.0.7 also takes a model's declaration as information on that model: it then reports its defaults for a model it has no data on, such as a 200,000-token context window, in its model information, while the context window it uses stays the one given above.
+
+## Images
+
+By default Hermes describes an attached image in text before it calls Mistral. To send the image itself, set `supports_vision: true` for each model that should receive it, in Hermes' `config.yaml`:
+
+```yaml
+providers:
+  mistral-acp:
+    models:
+      mistral-5-0-flash:
+        supports_vision: true
+      mistral-large-4-0:
+        supports_vision: true
+```
+
+These commands write the same lines:
+
+```sh
+hermes config set providers.mistral-acp.models.mistral-5-0-flash.supports_vision true
+hermes config set providers.mistral-acp.models.mistral-large-4-0.supports_vision true
+```
+
+When `auxiliary.vision` in the same file names a vision backend, Hermes keeps describing the image, unless `agent.image_input_mode` is `native`.
+
+Attach an image in a conversation, or from a terminal:
+
+```sh
+hermes chat -Q --provider mistral-acp -m mistral-5-0-flash --image photo.png -q 'What does this image show?'
+```
+
+Screenshots Hermes takes while it browses work too, under two conditions:
+
+- The session has both the `browser` and the `terminal` toolsets: Hermes gives its `browser_exec` tool only to a session that also has `terminal`.
+- The code the model runs in `browser_exec` prints the path of the screenshot, as in `print(capture_screenshot())`. Hermes attaches the image only when that path is printed; without it, the model gets text alone. If a model says it received no image, ask it to print the path.
+
+Tried on 28 and 29 December 2026 on macOS with Hermes Agent 1.1.1, Vibe 3.2.9 and a Mistral account: `mistral-5-0-flash` and `mistral-large-4-0` both read the text and the shapes of a simple test image, attached with `--image` and in a browser screenshot. Other models, large photos and busy web pages were not tried with an account. The formats, the size limit and what happens to an image that is not sent are under "Status and known limits" above.
+
+## Diagnose
+
+From the plugin's folder, run `./vibe-acp-local --doctor`. It prints one line per check and exits 0 only when no line says `FAIL`:
+
+```text
+check uv-tool-dir: /Users/you/.local/share/hermes-mistral-acp/tools (plugin default)
+check vibe-home: /Users/you/.local/share/hermes-mistral-acp/vibe-home (MISTRAL_ACP_VIBE_HOME)
+OK   vibe-python: /Users/you/.local/share/hermes-mistral-acp/tools/mistral-vibe/bin/python
+OK   vibe-version: 3.2.7 (validated)
+OK   internals: 22 of 22 present
+OK   sign-in: authenticated (os_keyring)
+```
+
+- `check uv-tool-dir`: the folder where the launcher looks for Vibe, and how it found it (`MISTRAL_ACP_VIBE_TOOL_DIR` or `plugin default`). Without `MISTRAL_ACP_VIBE_TOOL_DIR`, when neither `XDG_DATA_HOME` nor `HOME` is an absolute path, there is no default folder: the report is then the one line `FAIL vibe-tool-dir`.
+- `check vibe-home`: the folder this Vibe keeps its sign-in, settings and caches in, and how the launcher found it (`MISTRAL_ACP_VIBE_HOME`, `VIBE_HOME`, `plugin default`, or `Vibe default` for `~/.vibe`).
+- `vibe-python`: Vibe's own Python, which runs the plugin's launcher. `FAIL` means Vibe is not installed in that folder, as a uv tool or as a `mistral-vibe` virtual environment.
+- `vibe-version`: the installed Vibe version, and whether this plugin validated it.
+- `internals`: every Vibe internal the plugin patches or calls. `FAIL` lists the missing ones.
+- `sign-in`: the answer of Vibe's own `_auth/status`, asked from a Vibe process started the way Hermes starts it. `FAIL` means Vibe has no usable sign-in (run `./vibe-acp-local --sign-in`) or did not answer within 30 seconds. `SKIP` means the version or the internals check failed, so Vibe was not started.
+
+The doctor reads no credential file and no keychain itself, and prints no secret: only fixed words, version strings, paths, symbol names and Vibe's sign-in kind.
+
+## Machine without a screen
+
+To sign Vibe in on a Mac without a screen, run `./vibe-acp-local --sign-in` from the plugin's folder as the user Hermes runs as, for example over SSH. It runs the checks of `--doctor`, then prints a sign-in URL, the code to type there when Vibe signs in with a device code, and the expiry:
+
+`--sign-in` uses Vibe's device-code sign-in (`VIBE_CLI_OIDC_FLOW=device`) unless `VIBE_CLI_OIDC_FLOW` is set in that shell (the launcher lets that variable through to Vibe). With `VIBE_CLI_OIDC_FLOW=browser`, Vibe 3.2.7 signs in with its browser flow: the URL sends the browser back to `http://127.0.0.1:8766` on the Mac that runs Vibe, so it only works with a browser on that same Mac, and Vibe cannot tell that you came in over SSH (the launcher passes no `SSH_*` variable to Vibe). With `device`, Vibe gives a URL and a code that any browser, on any device, can use.
+
+```text
+check uv-tool-dir: /Users/you/.local/share/hermes-mistral-acp/tools (plugin default)
+check vibe-home: /Users/you/.local/share/hermes-mistral-acp/vibe-home (MISTRAL_ACP_VIBE_HOME)
+OK   vibe-python: /Users/you/.local/share/hermes-mistral-acp/tools/mistral-vibe/bin/python
+OK   vibe-version: 3.2.7 (validated)
+OK   internals: 22 of 22 present
+INFO sign-in-url: https://…
+INFO sign-in-code: ABCD-EFGH
+INFO sign-in-expires: 2026-12-19T14:25:47Z
+```
+
+Open that URL in a browser on any device, signed in to Mistral, and type the code if the page asks for it (the `sign-in-code` line appears only when Vibe gives one). The command waits up to 15 minutes for the sign-in and ends with the doctor's `sign-in` line, for example `OK   sign-in: authenticated (os_keyring)`; it exits 0 only when that line says `OK`. A URL that is not printable ASCII without spaces is not shown (`FAIL sign-in: unreadable answer`). Anyone who sees the URL or the code before you use them could complete the sign-in into their own account.
+
+The launcher sets `VIBE_TOKEN_STORE=file` and `VIBE_TEST_DISABLE_KEYRING=1` for Vibe, whatever the environment says: Vibe 3.2.7 then keeps its sign-in in files of `VIBE_HOME` with mode 0600 (`oidc_tokens.json` after a Mistral account sign-in, `.env` for an API key) and does not use the system keychain. Anyone who can read that folder can use the Mistral account it is signed in to. Run `./vibe-acp-local --doctor` in the same context as Hermes to see which sign-in Vibe uses: `vibe_home_env_file` for an API key, `os_keyring` for a Mistral account sign-in (Vibe 3.2.7 gives that older name to a client that does not ask for the newer one, `cli_oidc`, even when the sign-in is kept in a file).
+
+## Sign out
+
+To remove Vibe's sign-in, run `./vibe-acp-local --sign-out` from the plugin's folder, as the user Hermes runs as and with the same `MISTRAL_ACP_VIBE_TOOL_DIR`, `MISTRAL_ACP_VIBE_HOME` and `VIBE_HOME` as Hermes. It finds Vibe and its folder the way `--doctor` does, refuses in the same cases with the same `FAIL` line and exit 1, and prints the same check lines before it changes anything. Read the `check vibe-home` line: it names the folder whose sign-in the command removes and where the launcher found it, and an inherited `VIBE_HOME` or a `MISTRAL_ACP_VIBE_HOME` can name the sign-in of another use of the account. The command then starts the plugin's Vibe as `--doctor` does, asks it whether it is signed in (`_auth/status`), has it sign out (`_auth/signOut`) only when it reports a sign-in that it can remove, asks again, and ends with one `sign-out` line:
+
+```text
+check uv-tool-dir: /Users/you/.local/share/hermes-mistral-acp/tools (plugin default)
+check vibe-home: /Users/you/.local/share/hermes-mistral-acp/vibe-home (plugin default)
+OK   vibe-python: /Users/you/.local/share/hermes-mistral-acp/tools/mistral-vibe/bin/python
+OK   vibe-version: 3.2.7 (validated)
+OK   internals: 22 of 22 present
+OK   sign-out: signed out
+```
+
+- `OK   sign-out: signed out`, exit 0: Vibe 3.2.7 removed its sign-in from that folder (`oidc_tokens.json` after a Mistral account sign-in, the `MISTRAL_API_KEY` line of `.env` for an API key, and `auth_mechanism.json`) and then reports no sign-in.
+- `SKIP sign-out: not signed in`, exit 3: Vibe has no sign-in in that folder, so nothing is signed out (as at any start, Vibe may still create the folder and write its logs there). A second `--sign-out` ends this way.
+- `FAIL sign-out: …`, exit 1: `not available for this sign-in` (Vibe reports a sign-in that its own sign-out does not remove, and nothing is signed out), `not completed` (Vibe refused the sign-out), `still signed in` (Vibe still reports a sign-in afterwards), `no answer` (no answer within 30 seconds) or `unreadable answer`. `SKIP sign-out: Vibe is not usable` follows a failed version or internals check, also with exit 1.
+
+The plugin itself removes no file and prints none of Vibe's answers. What the command removes is the sign-in kept in that folder on this machine, and it promises nothing more. After a Mistral account sign-in, Vibe 3.2.7 also tries to have Mistral revoke it, within 5 seconds, and signs out locally whether or not that works (offline, for instance); the plugin does not check that attempt, so whether Mistral ended the session on its side is not known. The command does not stop a Vibe process that Hermes already runs: such a process may keep using the sign-in it had loaded until it ends.
+
+## Security, privacy and compatibility
+
+- Each request is sent over stdio to an installed Vibe subprocess. Vibe itself reads its own configuration and sign-in, and its backend makes the inference calls to Mistral. This plugin does not open Vibe's credential files or the system keychain directly; nothing is copied into Hermes's credential pool. Before Vibe starts, the launcher keeps only an allowlist of environment variables, `HOME`, `PATH`, `USER`, `LOGNAME`, `LANG`, `TMPDIR`, `TZ`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `http_proxy`, `https_proxy`, `all_proxy`, `no_proxy`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `VIBE_HOME`, `VIBE_TEST_DISABLE_KEYRING`, `VIBE_CLI_OIDC_FLOW`, `MISTRAL_ACP_ALLOW_UNVALIDATED_VIBE` and every name that starts with `LC_`, so other providers' keys, Hermes' own variables (a Hermes `MISTRAL_API_KEY` included) and any other `VIBE_*` override in Hermes' environment do not reach Vibe (configure Vibe in its own `config.toml` or `$VIBE_HOME/.env`, which still apply); proxy and certificate settings do. A separately configured Vibe account or API key is controlled by Vibe.
+- A version-checked Python launcher changes behavior only inside the launched Vibe process. It disables Vibe prompt execution on this transport, keeps Vibe from starting the MCP servers of its own configuration in native mode, and sets Vibe's telemetry and connectors off in the child. Vibe 3.2.7 keeps a model choice to its ACP session: it never writes it to your Vibe config. Neither installed Vibe code nor its saved config is edited. If the required version or one of the Vibe internals the launcher needs is missing, the plugin fails closed.
+- Warm workers are reused only in the local launch profile and separated by model and workspace. Hosted, foreign-profile, and unbound multiplex requests fail closed rather than using the launch user's account. The pool is bounded; idle workers expire after one hour. Each turn gets a fresh ACP session on a warm process, and the session is closed at the end of the turn, so no conversation state carries between turns and the prompt prefix stays byte-identical for server-side caching. A warm process is replaced after 500 turns. Hermes sends a SHA-256 hash of its conversation scope, which Vibe uses as its `x-affinity` header, so the affinity stays the same for a whole conversation; without a conversation scope Vibe keeps its own session id. Calls that follow a tool result are labelled `secondary_call`, as Vibe does itself. No silent fallback to HTTP or the stock Vibe coding loop. Text, function calls and data-URL image inputs are supported.
+- **Billing is not guaranteed.** Vibe handles authentication and inference. Hermes token counts do not establish the credit bucket charged; confirm usage with Mistral before relying on a subscription allowance.
+- Vibe 3.2.7 keeps a small folder for every turn under `logs/session/plugins/data/` in its `VIBE_HOME` (a few kilobytes each) and does not remove it. You can delete that `data` folder while Hermes is stopped.
+
+## Billing and the `--hermes-native` fallback
+
+Mistral's billing documentation says that Pro and Team plans include "both Vibe usage and API usage, as two separate monthly allowances", and that "Usage made through non-Mistral products, such as third-party coding tools and harnesses, counts toward the API monthly usage." (https://docs.mistral.ai/admin/billing-usage/subscriptions, read on 2026-12-22). Hermes is not a Mistral product, so that sentence may apply to this plugin. Mistral's Vibe documentation, for its part, describes running Vibe in ACP-compatible clients (https://docs.mistral.ai/vibe/code/use-vibe-in-other-ides). Neither page says which allowance is charged when a non-Mistral ACP client drives `vibe-acp`, as Hermes does here (Vibe signs in and sends each request itself): this is not established, so measure it on your own account with the protocol below.
+
+The one place this plugin is **not** stock Vibe is `--hermes-native`, which bypasses Vibe's coding prompt and agent loop so Hermes owns the tool loop. Vibe still authenticates, still builds the request with its own backend and request builders, and still sends it — but its agent loop does not run.
+
+If Mistral counts usage differently when its agent loop did not run, that bypass could make a difference; no Mistral page we read says how it counts this case. To fall back to unambiguously stock Vibe, remove `--hermes-native` from `VibeTransport.default_args` in `__init__.py`: that tuple is the one place that picks the mode. Vibe's agent loop then answers each turn through Hermes' generic ACP client. Hermes' tools are described in the prompt text instead, so you lose structured tool calls and live text streaming, and pay the harness's prompt overhead. With Vibe 3.2.7 that mode is not validated: Vibe still offers its own tools to the model there, but its own approval policy refuses each of their calls without sending Hermes a permission request, so none of them runs, and the model may spend requests on them. Model selection stays session-only: it is never written to your Vibe config.
+
+To see which figure native mode moves on your own account, follow this protocol:
+
+1. After a billing-period reset, note the Vibe Code budget percentage and the API usage figure.
+2. Run N turns in native mode (with `--hermes-native`, the default), and nothing else on that Mistral account during the window.
+3. Sum the `Vibe ACP usage:` lines of `~/.hermes/logs/agent.log` for that window: one INFO line per successful model call (a failed call writes none), with its model, mode, call type and token counts; `cached_tokens` are the provider's cache hits. Hermes rotates that file, so include `agent.log.1` and older files that cover the window.
+4. Re-check both figures and write down which one moved: the Vibe Code budget, the API usage, or both.
+5. Repeat in stock mode (without `--hermes-native`, where no usage line is written: count turns instead).
+
+With Vibe 3.2.7 the plugin does not read the budget itself, so note both figures yourself.
+
+## Timeouts
+
+- `MISTRAL_ACP_FIRST_TOKEN_TIMEOUT` (default 120 seconds): how long a streamed reply may wait for its first token.
+- `MISTRAL_ACP_IDLE_TIMEOUT` (default 35 seconds): the longest silence between two streamed chunks.
+- Both accept a number of seconds from 1 to 3600; any other value is ignored with a warning in the Hermes log and the default is used.
+- Hermes reads both variables in the Hermes process environment and sends them, with the remaining request time, to Vibe in each request. Hermes itself waits 5 seconds longer than each window so that Vibe reports its own timeout first.
+- A non-streamed call has no stall window: it is bounded by Hermes' own request timeout (minus 2 seconds on the Vibe side).
+- Vibe has stall limits of its own, `api_timeout` (720 seconds by default) and `api_stream_idle_timeout` (300 seconds by default) in Vibe's `config.toml`, and the plugin leaves them as they are. With both sets of defaults, the windows above end a silent streamed reply first. When one of Vibe's limits is shorter than the matching window (`api_timeout` against the first-token window, `api_stream_idle_timeout` against the idle window), Vibe ends the reply first (after one retry of its own when no chunk has arrived yet), and Hermes receives the plugin's generic error, not a timeout (see Errors).
+
+## Errors
+
+Hermes now receives the HTTP status of a Mistral failure, also when Mistral reports it inside a reply that had already started streaming (Vibe gives such an error 502 when Mistral names no status). Vibe answers it with the status and the provider's message, type and code (each cut to 200 characters), and the plugin raises an exception that carries `status_code` and `body`, so Hermes' own error classifier picks the recovery. Verdicts of Hermes v1.0.7:
+
+- 401 or 403 (key refused or access forbidden): `auth`.
+- 402 (payment required, for example an exhausted budget): `billing`.
+- 429 (rate limit): `rate_limit`. Vibe has already retried the request before it gives up, within a budget the plugin bounds, unless the reply had already started streaming (see below).
+- 5xx: `server_error` for 500, 502 and 504, `overloaded` for 503. Vibe has already retried them too, within the same budget, unless the reply had already started streaming.
+- Network failure (connection dropped or refused, no HTTP status): `timeout`.
+- Vibe cannot start (no Vibe where the launcher looks for it, a Vibe version not validated with this plugin, missing Vibe internals, `MISTRAL_ACP_VIBE_TOOL_DIR` or `MISTRAL_ACP_VIBE_HOME` not an absolute path, or no default folder): `format_error`, which the plugin gives Hermes itself with a fixed message that names `vibe-acp-local --doctor`; the launcher runs once and Hermes does not retry it.
+- Timeout (the plugin's first-token, idle or total window expired): `timeout`.
+- Model not offered by this Vibe (an id missing from the session's model list): `model_not_found`, before any call to Mistral; Hermes does not retry it.
+
+Other errors that are not Mistral HTTP or network failures reach Hermes as a generic error that names only the exception's class, which Hermes classifies as `unknown`: for example `Hermes native completion failed (StreamStalledError)` when one of Vibe's own stall limits ended the reply (see Timeouts). The model refusal keeps `model_not_found` whatever words the ids hold, such as `overloaded`, `rate_limit` or `quota`: the plugin gives Hermes that verdict itself. The body Mistral sends when a Vibe or API budget is exhausted was not measured: the 402 verdict rests on the status alone.
+
+Vibe 3.2.7 retries a 429, a 5xx and a network failure by itself. For each call the plugin lowers that retry budget to 10 seconds less than the first-token window (streamed) or than the remaining request time (not streamed), never above Vibe's own `api_retry_max_elapsed_time` (300 seconds by default), so that the last failure reaches Hermes with its status before that window ends. In a streamed reply, once a first chunk (text, reasoning or a tool call) has arrived, Vibe retries nothing: the failure ends the call and reaches Hermes as listed above. A refused key or an expired sign-in (401) is asked of Vibe again once, and the request is sent again only when Vibe then gives a different credential; the retries of the request sent again end 10 seconds before the same window. With an API key in Vibe's `.env` rather than a sign-in, Vibe has no other credential to give, so the request is not sent again: Hermes gets `auth`, and its next call, in a new Vibe session, uses that key again.
+
+Hermes then applies its own policy to what reaches it, as for any provider. It retries a retryable verdict (`rate_limit`, `server_error`, `overloaded`, `timeout`, `unknown`), three attempts by default (`agent.api_max_retries`). After a 5xx it may send the request again without streaming, at most once a minute. For `timeout`, `server_error` and `overloaded` it may then start up to five more rounds after a wait while nothing has been shown yet (`agent.auto_recovery_cycles`). Every call Hermes makes is a new call to Vibe, with Vibe's own retries inside it, so a failure that lasts a whole turn can cost many calls: 18 were measured for a network failure on Hermes Agent 1.0.7. The plugin reports a network failure with an exception that is not a Python `ConnectionError`, so Hermes does not also reconnect it within an attempt (`HERMES_STREAM_RETRIES`). Hermes does not retry `auth`, `billing`, `format_error` or `model_not_found`. When the failure ends a reply that had already shown text, Hermes 1.0.7 does not retry it: it keeps the text and asks the model to continue, up to three more calls (a context overflow ends the turn instead).
+
+## Development
+
+This provider builds on Hermes's shared `ACPClient`. The tests need a checkout of Hermes Agent v1.0.7 with its own venv (`uv sync --frozen --no-dev --python 3.14` in that checkout; Hermes' lock covers Python 3.14 only) and a Python 3.12 venv holding Mistral Vibe 3.2.7 from the hashed `ci/requirements-vibe.txt` (`python -m pip install --require-hashes -r ci/requirements-vibe.txt`), plus `ruff==0.17.1`. Run them from the plugin's folder with a fresh temporary `HERMES_HOME` and `VIBE_HOME`, so that no test touches your own Hermes or Vibe files or the keychain:
+
+```sh
+HERMES=/path/to/hermes-agent
+VIBE_VENV=/path/to/vibe-venv
+T="$(mktemp -d)"
+export HERMES_HOME="$T/hermes-home" VIBE_HOME="$T/vibe-home" VIBE_TEST_DISABLE_KEYRING=1
+mkdir "$HERMES_HOME" "$VIBE_HOME"
+PYTHONPATH="$HERMES" "$VIBE_VENV/bin/python" -B -m unittest discover -s . -p 'test_*.py' -v
+PYTHONPATH="$HERMES" "$HERMES/.venv/bin/python" -B -m unittest discover -s . -p 'test_*.py' -v
+PYTHONPATH=".:$HERMES" "$VIBE_VENV/bin/python" -B -m unittest discover -s tests_vibe -p 'test_*.py' -v
+PYTHONPATH=".:$HERMES" "$HERMES/.venv/bin/python" -B -m unittest discover -s tests_hermes -p 'test_*.py' -v
+PYTHONPATH=".:$HERMES" "$VIBE_VENV/bin/python" -B -m unittest discover -s tests_contract -p 'test_*.py' -v
+"$VIBE_VENV/bin/ruff" check --isolated --no-cache --select E4,E7,E9,F --target-version py311 .
+/bin/sh -n vibe-acp-local
+```
+
+`tests_contract/` starts the real launcher on the Vibe, 3.2.7, 3.2.8 or 3.2.9, of the Python that runs them, against a local fake Mistral server on 127.0.0.1, with a test key: it needs no Mistral account and no network. Also run `hermes plugins validate "$PWD" --install-deps`. Compatibility with Vibe is pinned because the subprocess shim uses its Python runtime internals.
+
+The GitHub Actions workflow `.github/workflows/ci.yml` runs these commands on Ubuntu for every push and pull request, with Hermes v1.0.7 at a pinned commit, once with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`), once with the hashed Vibe 3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`) and once with the hashed Vibe 3.2.9 wheel (`ci/requirements-vibe-3.2.9.txt`); on macOS, the tests are run outside the workflow. It needs no secret and no Mistral account, and it runs with read-only repository permissions. A nightly job, allowed to fail, installs the newest Vibe from PyPI and runs `./vibe-acp-local --doctor` on it, to show early whether a new Vibe release still has what this plugin needs. That job fails only when the doctor's `internals` line does not say `OK`: no Mistral account is signed in on the runner, so the `sign-in` line never says `OK` there, and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7, 3.2.8 and 3.2.9. The job's log shows every line of the report.

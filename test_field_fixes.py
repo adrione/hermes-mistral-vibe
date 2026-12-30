@@ -2,7 +2,8 @@
 
 The launcher tests copy the setup of test_doctor.py (a temp HOME, a fake uv, fake Vibe Pythons that
 print their own path and arguments). The plugin tests load __init__.py with providers.register_provider
-patched by a recorder. Most of these tests fail against today's vibe-acp-local, __init__.py and README.md.
+patched by a recorder. Most of these tests fail against today's vibe-acp-local, __init__.py and README.md. The README's texts they
+pin are now in docs/reference.md.
 """
 import importlib.util
 import inspect
@@ -568,7 +569,7 @@ ERRORS_BULLET = ("- Model not offered by this Vibe (an id missing from the sessi
 
 class ReadmeFieldFixesTest(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         self.lines = self.text.splitlines()
 
     def section(self, heading):
@@ -623,10 +624,10 @@ class ReadmeFieldFixesTest(unittest.TestCase):
             self.assertNotIn("uv tool install mistral-vibe==2.24.5\nvibe --setup\nhermes plugins install", text)
         for needle in ("deepseek-v4-1-flash-1017", "zai-glm", "Mistral Large 4", "GLM 5.3", "DeepSeek",
                        "**Mistral Vibe (ACP)**"):
-            with self.subTest(check="absent from README", needle=needle):
+            with self.subTest(check="absent from the reference", needle=needle):
                 self.assertNotIn(needle, text)
         with self.subTest(check="title"):
-            self.assertEqual(lines[0], "# Mistral Vibe ACP for Hermes Agent")
+            self.assertEqual(lines[0], "# Mistral Vibe ACP for Hermes Agent: reference")
         # The section "## About this fork", before "## Install", has its own exact test (test_readme_fork.py).
         subscription_lines = [line for line in lines[lines.index("## Install"):]
                               if "subscription" in line.lower()]

@@ -1,4 +1,5 @@
-"""Checks of the GitHub Actions workflow, the CI requirements file and the README's Development section."""
+"""Checks of the GitHub Actions workflow, the CI requirements file and the Development section of
+docs/reference.md."""
 import hashlib
 import re
 import unittest
@@ -11,7 +12,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 REQUIREMENTS = ROOT / "ci" / "requirements-vibe.txt"
 REQUIREMENTS_328 = ROOT / "ci" / "requirements-vibe-3.2.8.txt"
 REQUIREMENTS_329 = ROOT / "ci" / "requirements-vibe-3.2.9.txt"
-README = ROOT / "README.md"
+REFERENCE = ROOT / "docs" / "reference.md"
 REQUIREMENTS_SHA256 = "0185de68b9da672ce062f01f835a3ed56c18cb49369dd20b1fee626ae04f1775"
 REQUIREMENTS_328_SHA256 = "dec91017a91ce566fad086510861c0551fa9e203316531100f25687b75f28f4c"
 REQUIREMENTS_329_SHA256 = "4d2046105d51a114ace94c0d4b7b5066ef1419797f3acd2bebc6d11e559a730b"
@@ -203,7 +204,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(REQUIREMENTS_329.read_bytes()).hexdigest(), REQUIREMENTS_329_SHA256)
 
     def test_readme_development_section(self):
-        text = README.read_text(encoding="utf-8")
+        text = REFERENCE.read_text(encoding="utf-8")
         self.assertEqual(text.count("\n## Development\n"), 1)
         section = text.split("\n## Development\n", 1)[1].split("\n## ", 1)[0]
         lines = [line.strip() for line in section.splitlines()]

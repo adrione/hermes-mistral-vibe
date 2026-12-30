@@ -34,7 +34,7 @@ EXPIRED = {"error": {"code": -32602, "message": "Browser sign-in expired.", "dat
 SIGNED_IN = "OK   sign-in: authenticated (vibe_home_env_file)"
 INFO = [f"INFO sign-in-url: {URL}", f"INFO sign-in-expires: {EXPIRES}"]
 FLOW = {"initialize": INIT_OK, "start": START_OK, "complete": COMPLETED, "status": STATUS_OK}
-# sha256 of the `## Diagnose` section of README.md (heading to the line before the next `## `, joined by "\n"):
+# sha256 of the `## Diagnose` section of docs/reference.md (heading to the line before the next `## `, joined by "\n"):
 # r7's criterion 10 kept it unchanged; r10's criterion 5 changes its `check uv-tool-dir` and `vibe-python` lines;
 # r11's criterion N12 changes its version, internals and sign-in lines (Vibe 3.2.7); r14 adds the `check vibe-home`
 # line and its explanation, and names `plugin default` among the sources.
@@ -208,7 +208,7 @@ def load_doctor(path):
 
 
 def readme_section(heading):
-    lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
     start = lines.index(heading)
     end = len(lines)
     for index in range(start + 1, len(lines)):
@@ -624,7 +624,7 @@ class DoctorSignInTest(SignInCase):
         self.assert_clean_run(out, err)
 
     def test_readme_machine_without_a_screen(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines.count("## Machine without a screen"), 1)
         start = lines.index("## Diagnose")
         heads = [line for line in lines[start + 1:] if line.startswith("## ")]

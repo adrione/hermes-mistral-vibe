@@ -1,4 +1,5 @@
-"""README: the section that says this repository is a fork, and the install line that installs this fork."""
+"""docs/reference.md: the section that says this repository is a fork, the install line that installs this fork, the section on
+images, and the proof that the page holds the README it was made from, whole. README.md has its own tests (test_readme.py)."""
 import hashlib
 import unittest
 from pathlib import Path
@@ -29,20 +30,58 @@ ABOUT = (
     "\n"
     "Status and known limits:\n"
     "\n"
-    "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.\n"
+    "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against Mistral was tried on macOS alone. Vibe 3.2.9 was also tried with a Mistral account, on macOS with Hermes Agent 1.1.1; Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account. Not tested on Windows.\n"
     "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7, 3.2.8 or 3.2.9.\n"
-    "- Image inputs: a base64 data URL (PNG, JPEG, WebP or GIF, at most 10 MiB of base64 data per image) in an `image_url` part of a user message or a tool result is sent to Mistral, at its place in the message; Vibe keeps the 8 most recent images of a request. Links and file paths are never opened. An image that is not sent leaves a text note that says why. Vibe does not announce which models take images, so the plugin declares no vision support, and by default Hermes describes an attached image with its own vision tool first. To send images to the model itself, set `supports_vision: true` in Hermes' `config.yaml`, under `model` or, for one model, under its name in `providers.mistral-acp.models`; `agent.image_input_mode: native` alone is not enough (measured with Hermes 1.1.1: the image is still replaced by a description). When Mistral answers HTTP 400 \"Image input is not enabled for this model\", that call is sent once more with a text note in place of each image. Measured with the local fake Mistral server.\n"
+    "- Image inputs: a base64 data URL (PNG, JPEG, WebP or GIF, at most 10 MiB of base64 data per image) in an `image_url` part of a user message or a tool result is sent to Mistral, at its place in the message; Vibe keeps the 8 most recent images of a request. Links and file paths are never opened. An image that is not sent leaves a text note that says why. Vibe does not announce which models take images, so the plugin declares no vision support, and by default Hermes describes an attached image with its own vision tool first. To send images to the model itself, set `supports_vision: true` in Hermes' `config.yaml`, under `model` or, for one model, under its name in `providers.mistral-acp.models`; `agent.image_input_mode: native` alone is not enough (measured with Hermes 1.1.1: the image is still replaced by a description). When Mistral answers HTTP 400 \"Image input is not enabled for this model\", that call is sent once more with a text note in place of each image. Measured with the local fake Mistral server; sending an image was also tried with a Mistral account (see Images below).\n"
     "- Billing on a Mistral Vibe subscription is not guaranteed: see Billing below.\n"
     "- A network failure that lasts a whole turn can lead to 18 calls, measured with Hermes Agent 1.0.7 (see Errors below).\n"
     "\n"
     "How it was made: Hermes Agent ran the work and wrote the briefs and the prompts. Mistral Vibe (model Mistral 5 Flash) wrote the code and the tests into the repository; most prompts gave it the exact text to write. Every change was checked by the tests and reviewed adversarially by OpenAI Codex before it was committed: the 13 reviews that made the changes above took 19 Codex passes and found 7 issues, all fixed. After them the plugin had 354 tests; upstream had 28. The plugin was also tried for real through Hermes Agent 1.0.7 on a Mistral Vibe subscription. Docstrings and comments refer to review rounds (such as r11) and to criteria of review briefs (such as N7) that are not published.\n"
 )
+IMAGES = (
+    "## Images\n"
+    "\n"
+    "By default Hermes describes an attached image in text before it calls Mistral. To send the image itself, set `supports_vision: true` for each model that should receive it, in Hermes' `config.yaml`:\n"
+    "\n"
+    "```yaml\n"
+    "providers:\n"
+    "  mistral-acp:\n"
+    "    models:\n"
+    "      mistral-5-0-flash:\n"
+    "        supports_vision: true\n"
+    "      mistral-large-4-0:\n"
+    "        supports_vision: true\n"
+    "```\n"
+    "\n"
+    "These commands write the same lines:\n"
+    "\n"
+    "```sh\n"
+    "hermes config set providers.mistral-acp.models.mistral-5-0-flash.supports_vision true\n"
+    "hermes config set providers.mistral-acp.models.mistral-large-4-0.supports_vision true\n"
+    "```\n"
+    "\n"
+    "When `auxiliary.vision` in the same file names a vision backend, Hermes keeps describing the image, unless `agent.image_input_mode` is `native`.\n"
+    "\n"
+    "Attach an image in a conversation, or from a terminal:\n"
+    "\n"
+    "```sh\n"
+    "hermes chat -Q --provider mistral-acp -m mistral-5-0-flash --image photo.png -q 'What does this image show?'\n"
+    "```\n"
+    "\n"
+    "Screenshots Hermes takes while it browses work too, under two conditions:\n"
+    "\n"
+    "- The session has both the `browser` and the `terminal` toolsets: Hermes gives its `browser_exec` tool only to a session that also has `terminal`.\n"
+    "- The code the model runs in `browser_exec` prints the path of the screenshot, as in `print(capture_screenshot())`. Hermes attaches the image only when that path is printed; without it, the model gets text alone. If a model says it received no image, ask it to print the path.\n"
+    "\n"
+    "Tried on 28 and 29 December 2026 on macOS with Hermes Agent 1.1.1, Vibe 3.2.9 and a Mistral account: `mistral-5-0-flash` and `mistral-large-4-0` both read the text and the shapes of a simple test image, attached with `--image` and in a browser screenshot. Other models, large photos and busy web pages were not tried with an account. The formats, the size limit and what happens to an image that is not sent are under \"Status and known limits\" above.\n"
+)
+INTRO = "The details behind the [README](../README.md), which installs the plugin step by step."
 TAGLINE_START = "A community model provider that uses the local Mistral Vibe CLI over Agent Client Protocol (ACP)."
 REQUIRES = ("Requires Hermes Agent (tested with **1.0.7**) and **Mistral Vibe 3.2.7**, **3.2.8** or **3.2.9**, "
             "the only Vibe versions validated with this plugin; Vibe 2.24.5 is no longer supported. The release was tested on "
-            "macOS. Install one of these exact versions and sign in to Vibe first. The block below installs 3.2.7, "
-            "the version tried with a Mistral account; to install 3.2.8 or 3.2.9 instead, write "
-            "`requirements-vibe-3.2.8.txt` or `requirements-vibe-3.2.9.txt` in place of "
+            "macOS. Install one of these exact versions and sign in to Vibe first. The block below installs 3.2.7; "
+            "the README installs 3.2.9. Both were tried with a Mistral account, 3.2.8 was not. To install 3.2.8 or "
+            "3.2.9 instead, write `requirements-vibe-3.2.8.txt` or `requirements-vibe-3.2.9.txt` in place of "
             "`requirements-vibe.txt` in its last line:")
 INSTALL_LINE = "hermes plugins install adrione/hermes-mistral-vibe --enable"
 UPSTREAM_SENTENCE = ("`hermes plugins install Thorballer/hermes-mistral-acp` installs the upstream plugin instead, "
@@ -50,6 +89,7 @@ UPSTREAM_SENTENCE = ("`hermes plugins install Thorballer/hermes-mistral-acp` ins
 HEADINGS = [
     "## About this fork",
     "## Install",
+    "## Images",
     "## Diagnose",
     "## Machine without a screen",
     "## Sign out",
@@ -59,106 +99,35 @@ HEADINGS = [
     "## Errors",
     "## Development",
 ]
+INSTALL_PARTS = ["### Folders and variables", "### Models", "### Context windows", "### Reasoning levels"]
 SESSION_FOLDERS = ("- Vibe 3.2.7 keeps a small folder for every turn under `logs/session/plugins/data/` in its "
                    "`VIBE_HOME` (a few kilobytes each) and does not remove it. You can delete that `data` folder "
                    "while Hermes is stopped.")
 
-# The ten README sentences that first named Vibe 3.2.8, as (before, after) pairs: with the later edits below undone,
-# each `after` occurs once, and undoing the ten gives back the README they started from, whose sha256 is
-# README_BEFORE_SHA256.
-README_EDITS = [
-    ("- Runs on Mistral Vibe 3.2.7 through Vibe's unified runtime.",
-     "- Runs on Mistral Vibe 3.2.7 or 3.2.8 through Vibe's unified runtime."),
-    ("except to models that pick their own sampling, such as `mistral-large-4-0`. Hermes Agent 1.0.7 sends one",
-     "except to models that pick their own sampling, such as `mistral-large-4-0`; Vibe 3.2.8 also counts "
-     "`mistral-5-0-flash` and `mistral-5-0-nano` among them and then sends them no temperature at all. Hermes "
-     "Agent 1.0.7 sends one"),
-    ("- Adds contract tests that run the real Vibe 3.2.7 wheel against a local fake Mistral server",
-     "- Adds contract tests that run the real Vibe 3.2.7 and 3.2.8 wheels against a local fake Mistral server"),
-    ("A real turn against Mistral was tried on macOS alone. ",
-     "A real turn against Mistral was tried on macOS alone. Vibe 3.2.8 was tested against the local fake "
-     "Mistral server on macOS, not with a Mistral account. "),
-    ("- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7.",
-     "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7 or 3.2.8."),
-    ("and **Mistral Vibe 3.2.7**, the only Vibe version validated with this plugin; Vibe 2.24.5 is no longer "
-     "supported. The release was tested on macOS. Install that exact version and sign in to Vibe first:",
-     "and **Mistral Vibe 3.2.7** or **3.2.8**, the only Vibe versions validated with this plugin; Vibe 2.24.5 "
-     "is no longer supported. The release was tested on macOS. Install one of these exact versions and sign in "
-     "to Vibe first. The block below installs 3.2.7, the version tried with a Mistral account; to install 3.2.8 "
-     "instead, write `requirements-vibe-3.2.8.txt` in place of `requirements-vibe.txt` in its last line:"),
-    ("Vibe offers to update itself, and an update replaces 3.2.7: the plugin then refuses to start.",
-     "Vibe offers to update itself, and an update replaces the version you installed: the plugin refuses to "
-     "start on any version but 3.2.7 and 3.2.8."),
-    ("`tests_contract/` starts the real launcher on Vibe 3.2.7 against a local fake Mistral server",
-     "`tests_contract/` starts the real launcher on the Vibe, 3.2.7 or 3.2.8, of the Python that runs them, "
-     "against a local fake Mistral server"),
-    ("runs these commands on Ubuntu and macOS for every push and pull request, with the hashed Vibe 3.2.7 wheel "
-     "and Hermes v1.0.7 at a pinned commit.",
-     "runs these commands for every push and pull request, with Hermes v1.0.7 at a pinned commit: on Ubuntu and "
-     "macOS with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`), and on Ubuntu with the hashed Vibe "
-     "3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`)."),
-    ("and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7.",
-     "and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7 and 3.2.8."),
+# The page is the README of version 2.3.0 with these edits, as (before, after) pairs: three sentences that trials with a
+# Mistral account made out of date, the title and the line below it, four headings, and the section on images. Undoing them,
+# the last first, gives that README back, whose sha256 is README_230_SHA256: no other word of it changed, and none is
+# lost. A later edit of the page adds its pair here.
+REFERENCE_EDITS = [
+    ("# Mistral Vibe ACP for Hermes Agent\n\n" + TAGLINE_START,
+     "# Mistral Vibe ACP for Hermes Agent: reference\n\n" + INTRO + "\n\n" + TAGLINE_START),
+    ("Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on macOS, not with a Mistral account.",
+     "Vibe 3.2.9 was also tried with a Mistral account, on macOS with Hermes Agent 1.1.1; Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account."),
+    ("in place of each image. Measured with the local fake Mistral server.",
+     "in place of each image. Measured with the local fake Mistral server; sending an image was also tried with a Mistral account (see Images below)."),
+    ("The block below installs 3.2.7, the version tried with a Mistral account; to install 3.2.8 or 3.2.9 instead, write",
+     "The block below installs 3.2.7; the README installs 3.2.9. Both were tried with a Mistral account, 3.2.8 was not. To install 3.2.8 or 3.2.9 instead, write"),
+    ("\nThe block installs the plugin first:",
+     "\n### Folders and variables\n\nThe block installs the plugin first:"),
+    ("\nSelect **Mistral Vibe (subscription)** in",
+     "\n### Models\n\nSelect **Mistral Vibe (subscription)** in"),
+    ("\nHermes uses a context window for",
+     "\n### Context windows\n\nHermes uses a context window for"),
+    ("\nVibe also announces the reasoning levels",
+     "\n### Reasoning levels\n\nVibe also announces the reasoning levels"),
+    ("\n## Diagnose\n", "\n" + IMAGES + "\n## Diagnose\n"),
 ]
-README_BEFORE_SHA256 = "75794d0267cd9e68e77580644f97a2032e415de7c9f056305899d2c9cc6dadaa"
-# The sentence on where the workflow runs, as a (before, after) pair: undoing it gives back the README of the
-# Vibe-versions change, whose sha256 is README_CI_BEFORE_SHA256.
-README_CI_EDITS = [
-    ("The GitHub Actions workflow `.github/workflows/ci.yml` runs these commands for every push and pull request, "
-     "with Hermes v1.0.7 at a pinned commit: on Ubuntu and macOS with the hashed Vibe 3.2.7 wheel "
-     "(`ci/requirements-vibe.txt`), and on Ubuntu with the hashed Vibe 3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`).",
-     "The GitHub Actions workflow `.github/workflows/ci.yml` runs these commands on Ubuntu for every push and pull "
-     "request, with Hermes v1.0.7 at a pinned commit, once with the hashed Vibe 3.2.7 wheel "
-     "(`ci/requirements-vibe.txt`) and once with the hashed Vibe 3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`); on "
-     "macOS, the tests are run outside the workflow."),
-]
-README_CI_BEFORE_SHA256 = "263fde49e97dcf388b07c1ad07342540e3d76f92b6d0e379bb8cdb4b73bdc0dc"
-# The eleven README texts that name Vibe 3.2.9 beside 3.2.7 and 3.2.8, as (before, after) pairs: undoing them
-# gives back the README of the sentence above, whose sha256 is README_VIBE_329_BEFORE_SHA256.
-README_VIBE_329_EDITS = [
-    ("- Runs on Mistral Vibe 3.2.7 or 3.2.8 through Vibe's unified runtime.",
-     "- Runs on Mistral Vibe 3.2.7, 3.2.8 or 3.2.9 through Vibe's unified runtime."),
-    ("; Vibe 3.2.8 also counts `mistral-5-0-flash` and `mistral-5-0-nano` among them and then sends them "
-     "no temperature at all.",
-     "; Vibe 3.2.8 and 3.2.9 also count `mistral-5-0-flash` and `mistral-5-0-nano` among them and then "
-     "send them no temperature at all."),
-    ("- Adds contract tests that run the real Vibe 3.2.7 and 3.2.8 wheels against a local fake Mistral "
-     "server",
-     "- Adds contract tests that run the real Vibe 3.2.7, 3.2.8 and 3.2.9 wheels against a local fake "
-     "Mistral server"),
-    ("Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account.",
-     "Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on macOS, not with a Mistral "
-     "account."),
-    ("- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7 or 3.2.8.",
-     "- Stock mode (without `--hermes-native`) is not validated on Vibe 3.2.7, 3.2.8 or 3.2.9."),
-    ("and **Mistral Vibe 3.2.7** or **3.2.8**, the only Vibe versions validated with this plugin;",
-     "and **Mistral Vibe 3.2.7**, **3.2.8** or **3.2.9**, the only Vibe versions validated with this "
-     "plugin;"),
-    ("to install 3.2.8 instead, write `requirements-vibe-3.2.8.txt` in place of `requirements-vibe.txt` in "
-     "its last line:",
-     "to install 3.2.8 or 3.2.9 instead, write `requirements-vibe-3.2.8.txt` or "
-     "`requirements-vibe-3.2.9.txt` in place of `requirements-vibe.txt` in its last line:"),
-    ("the plugin refuses to start on any version but 3.2.7 and 3.2.8.",
-     "the plugin refuses to start on any version but 3.2.7, 3.2.8 and 3.2.9."),
-    ("starts the real launcher on the Vibe, 3.2.7 or 3.2.8, of the Python that runs them,",
-     "starts the real launcher on the Vibe, 3.2.7, 3.2.8 or 3.2.9, of the Python that runs them,"),
-    ("once with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`) and once with the hashed Vibe "
-     "3.2.8 wheel (`ci/requirements-vibe-3.2.8.txt`); on macOS,",
-     "once with the hashed Vibe 3.2.7 wheel (`ci/requirements-vibe.txt`), once with the hashed Vibe 3.2.8 "
-     "wheel (`ci/requirements-vibe-3.2.8.txt`) and once with the hashed Vibe 3.2.9 wheel "
-     "(`ci/requirements-vibe-3.2.9.txt`); on macOS,"),
-    ("and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7 and 3.2.8.",
-     "and the `vibe-version` line says `FAIL` for any Vibe but 3.2.7, 3.2.8 and 3.2.9."),
-]
-README_VIBE_329_BEFORE_SHA256 = "d2976d43dce682145e1499af336fc31f2f99a805275353881213a80b2e15ec76"
-# Image inputs: the limit bullet and the sentence in "Security, privacy and compatibility"; undone before the
-# older pinned hashes are compared.
-README_IMAGE_EDITS = [
-    ("- Image inputs are not supported.\n",
-     "- Image inputs: a base64 data URL (PNG, JPEG, WebP or GIF, at most 10 MiB of base64 data per image) in an `image_url` part of a user message or a tool result is sent to Mistral, at its place in the message; Vibe keeps the 8 most recent images of a request. Links and file paths are never opened. An image that is not sent leaves a text note that says why. Vibe does not announce which models take images, so the plugin declares no vision support, and by default Hermes describes an attached image with its own vision tool first. To send images to the model itself, set `supports_vision: true` in Hermes' `config.yaml`, under `model` or, for one model, under its name in `providers.mistral-acp.models`; `agent.image_input_mode: native` alone is not enough (measured with Hermes 1.1.1: the image is still replaced by a description). When Mistral answers HTTP 400 \"Image input is not enabled for this model\", that call is sent once more with a text note in place of each image. Measured with the local fake Mistral server.\n"),
-    ("Text and function calls are supported; image inputs are not.",
-     "Text, function calls and data-URL image inputs are supported."),
-]
+README_230_SHA256 = "97d3e3536a9910a77cf95ba5ce65861a31fe32fe6c8a0c8088bb4a7758ee62f8"
 
 
 def undo(text, edits):
@@ -168,9 +137,9 @@ def undo(text, edits):
     return text
 
 
-class ReadmeForkTest(unittest.TestCase):
+class ReferenceTest(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         self.lines = self.text.split("\n")
 
     def section(self, heading):
@@ -183,13 +152,12 @@ class ReadmeForkTest(unittest.TestCase):
         self.assertEqual(self.text.count(ABOUT), 1)
 
     def test_about_section_place(self):
-        self.assertEqual(self.lines[0], "# Mistral Vibe ACP for Hermes Agent")
-        self.assertEqual(self.lines[1], "")
-        self.assertTrue(self.lines[2].startswith(TAGLINE_START))
-        self.assertEqual(self.lines[3], "")
-        self.assertEqual(self.lines[4], "## About this fork")
+        self.assertEqual(self.lines[:4], ["# Mistral Vibe ACP for Hermes Agent: reference", "", INTRO, ""])
+        self.assertTrue(self.lines[4].startswith(TAGLINE_START))
+        self.assertEqual(self.lines[5], "")
+        self.assertEqual(self.lines[6], "## About this fork")
         self.assertEqual([line for line in self.lines if line.startswith("## ")], HEADINGS)
-        self.assertEqual(self.lines.index("## Install"), 4 + len(ABOUT.split("\n")))
+        self.assertEqual(self.lines.index("## Install"), 6 + len(ABOUT.split("\n")))
 
     def test_install_names_this_fork(self):
         install = self.section("## Install").split("\n")
@@ -225,53 +193,24 @@ class ReadmeForkTest(unittest.TestCase):
         self.assertEqual(section[-2:], [SESSION_FOLDERS, ""])
         self.assertEqual(self.text.count(SESSION_FOLDERS), 1)
 
-    def test_vibe_versions_edits(self):
-        """The ten sentences on Vibe 3.2.7 and 3.2.8, each once, and nothing else of the README changed but the later
-        edits, undone first: the texts that name Vibe 3.2.9 (README_VIBE_329_EDITS), then the sentence on where
-        the workflow runs (README_CI_EDITS)."""
-        self.assertEqual(len(README_EDITS), 10)
-        before = undo(undo(self.text, README_IMAGE_EDITS), README_VIBE_329_EDITS)
-        for old, new in README_CI_EDITS:
-            before = before.replace(new, old)
-        for old, new in reversed(README_EDITS):
-            with self.subTest(sentence=new[:60]):
-                self.assertEqual(before.count(new), 1)
-            before = before.replace(new, old)
-        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_BEFORE_SHA256)
+    def test_images_section(self):
+        self.assertEqual(self.section("## Images"), IMAGES)
+        self.assertEqual(self.text.count(IMAGES), 1)
+        self.assertTrue(IMAGES.isascii())
 
+    def test_install_parts(self):
+        self.assertEqual([line for line in self.lines if line.startswith("###")], INSTALL_PARTS)
+        self.assertEqual([line for line in self.section("## Install").split("\n") if line.startswith("###")], INSTALL_PARTS)
 
-    def test_image_edits(self):
-        """The two image sentences, each once, and the old ones gone."""
-        self.assertEqual(len(README_IMAGE_EDITS), 2)
-        for old, new in README_IMAGE_EDITS:
-            with self.subTest(sentence=new[:60]):
-                self.assertEqual(self.text.count(new), 1)
-                self.assertEqual(self.text.count(old), 0)
-
-    def test_ci_sentence_edit(self):
-        """The sentence on where the workflow runs (on Ubuntu with the hashed Vibe wheels; on macOS, the tests run
-        outside the workflow): with the texts that name Vibe 3.2.9 undone, once, in `## Development`, the old
-        sentence gone, and nothing else of the README changed."""
-        self.assertEqual(len(README_CI_EDITS), 1)
-        old, new = README_CI_EDITS[0]
-        text = undo(self.text, README_VIBE_329_EDITS)
-        self.assertEqual(text.count(new), 1)
-        self.assertEqual(text.count(old), 0)
-        self.assertIn(new, text.split("\n## Development\n", 1)[1])
-        self.assertNotIn("Ubuntu and macOS", self.text)
-        before = undo(text.replace(new, old), README_IMAGE_EDITS)
-        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_CI_BEFORE_SHA256)
-
-    def test_vibe_329_edits(self):
-        """The eleven texts that name Vibe 3.2.9, each once, the ones they replace gone, and nothing else of the README
-        changed."""
-        self.assertEqual(len(README_VIBE_329_EDITS), 11)
-        for old, new in README_VIBE_329_EDITS:
+    def test_the_whole_readme_is_here(self):
+        """Each edit once, the sentences they replace gone, and the README of version 2.3.0 back once they are undone."""
+        self.assertEqual(len(REFERENCE_EDITS), 9)
+        for old, new in REFERENCE_EDITS:
             with self.subTest(text=new[:60]):
                 self.assertEqual(self.text.count(new), 1)
-                self.assertEqual(self.text.count(old), 0)
-        before = undo(undo(self.text, README_IMAGE_EDITS), README_VIBE_329_EDITS)
-        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_VIBE_329_BEFORE_SHA256)
+                self.assertEqual(self.text.count(old), int(old in new))
+        before = undo(self.text, REFERENCE_EDITS)
+        self.assertEqual(hashlib.sha256(before.encode("utf-8")).hexdigest(), README_230_SHA256)
 
 
 if __name__ == "__main__":

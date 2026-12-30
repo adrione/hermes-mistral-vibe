@@ -1,5 +1,6 @@
 """Tests S1 to S9, L1 to L4 and R1 (brief criteria D1 to D3): `vibe-acp-local --sign-out` and the doctor's --sign-out
-mode against a fake ACP agent, the launcher with a fake Vibe Python, and the README's `## Sign out` section.
+mode against a fake ACP agent, the launcher with a fake Vibe Python, and the `## Sign out` section of
+docs/reference.md.
 
 The doctor runs from a copy beside a fake `vibe_session_model.py` that answers from a plan and records every request,
 the way test_doctor_sign_in.py runs it; the launcher runs from a copy of the plugin folder with a fake
@@ -32,7 +33,7 @@ SIGNED_OUT = {"result": {}}
 FLOW = {"initialize": {"result": {"protocolVersion": 1}}, "status": [STATUS_IN, STATUS_OUT], "signout": SIGNED_OUT}
 OK_LINE = "OK   sign-out: signed out"
 METHODS_FULL = ["initialize", "_auth/status", "_auth/signOut", "_auth/status"]
-# sha256 of the `## Sign out` section of README.md (heading to the line before the next `## `, joined by "\n").
+# sha256 of the `## Sign out` section of docs/reference.md (heading to the line before the next `## `, joined by "\n").
 SIGN_OUT_SHA256 = "56cb12907216f9eacc04f9c0de2b94786637b97c309f177cef4ec8d10bbba7a1"
 ABOUT_LINE = ("- Starts Vibe with an allowlist of environment variables, so that other providers' keys and Hermes' own "
               "variables do not reach it, and adds `./vibe-acp-local --doctor`, `./vibe-acp-local --sign-in` (which "
@@ -188,7 +189,7 @@ exit 0
 
 
 def readme_section(heading):
-    lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
     start = lines.index(heading)
     end = len(lines)
     for index in range(start + 1, len(lines)):
@@ -589,10 +590,10 @@ class LauncherSignOutTest(unittest.TestCase):
 
 
 class ReadmeSignOutTest(unittest.TestCase):
-    """R1 (brief D3): the README's `## Sign out` section and the About bullet."""
+    """R1 (brief D3): the `## Sign out` section of docs/reference.md and the About bullet."""
 
     def test_section(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines.count("## Sign out"), 1)
         heads = [line for line in lines if line.startswith("## ")]
         position = heads.index("## Sign out")
@@ -611,7 +612,7 @@ class ReadmeSignOutTest(unittest.TestCase):
                 self.assertNotIn(text, section)
 
     def test_about_bullet(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines.count(ABOUT_LINE), 1)
 
 

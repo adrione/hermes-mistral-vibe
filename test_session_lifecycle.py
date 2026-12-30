@@ -24,7 +24,9 @@ OLD_SENTENCE = ('Each turn gets a fresh ACP session on a warm process, so no con
 NEW_SENTENCES = ('Each turn gets a fresh ACP session on a warm process, and the session is closed at the end of the '
                  'turn, so no conversation state carries between turns and the prompt prefix stays byte-identical for '
                  'server-side caching. A warm process is replaced after 500 turns.')
-# sha256 of the `## Security, privacy and compatibility` section (heading to the line before the next `## `, joined
+IMAGE_OLD = 'Text and function calls are supported; image inputs are not.'
+IMAGE_NEW = 'Text, function calls and data-URL image inputs are supported.'
+# sha256 of the `## Security, privacy and compatibility` section of docs/reference.md (heading to the line before the next `## `, joined
 # by "\n") once the sentence above is changed and the bullet on Vibe's per-turn folders is added, and of its
 # third bullet before the change (86865f8).
 SECTION_AFTER = '7f81fa9da1d1d13b25fb9c1484687cf43ab51a10782d184b94c2a166f5d52712'
@@ -671,7 +673,7 @@ class RecycleTest(LifecycleCase):
         self.assertEqual(warm_session.POOL.max_leases, 500)
 
     def test_readme_lifecycle_sentence(self):
-        lines = (ROOT / 'README.md').read_text(encoding='utf-8').splitlines()
+        lines = (ROOT / 'docs' / 'reference.md').read_text(encoding='utf-8').splitlines()
         start = lines.index('## Security, privacy and compatibility')
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith('## '))
         bullets = [line for line in lines[start + 1:end] if line.startswith('- ')]
@@ -679,12 +681,11 @@ class RecycleTest(LifecycleCase):
         third = bullets[2]
         self.assertEqual(third.count(NEW_SENTENCES), 1)
         self.assertNotIn(OLD_SENTENCE, third)
-        # The image sentence (test_readme_fork.README_IMAGE_EDITS) is undone before the pinned hashes are compared.
-        from test_readme_fork import README_IMAGE_EDITS
+        # The image sentence is undone before the pinned hashes, which are older, are compared.
         section = '\n'.join(lines[start:end])
-        for image_old, image_new in README_IMAGE_EDITS:
-            third = third.replace(image_new, image_old)
-            section = section.replace(image_new, image_old)
+        self.assertEqual((third.count(IMAGE_NEW), section.count(IMAGE_NEW)), (1, 1))
+        third = third.replace(IMAGE_NEW, IMAGE_OLD)
+        section = section.replace(IMAGE_NEW, IMAGE_OLD)
         self.assertEqual(hashlib.sha256(third.replace(NEW_SENTENCES, OLD_SENTENCE).encode('utf-8')).hexdigest(),
                          THIRD_BEFORE)
         self.assertEqual(hashlib.sha256(section.encode('utf-8')).hexdigest(), SECTION_AFTER)

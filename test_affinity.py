@@ -342,7 +342,7 @@ class AffinityTest(AffinityBase):
                         self.assertNotIn(RAW, line)
 
     def test_readme_affinity_sentence(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         start = lines.index("## Security, privacy and compatibility")
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
         bullets = [line for line in lines[start + 1:end] if line.startswith("- ")]

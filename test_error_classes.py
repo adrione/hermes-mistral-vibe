@@ -297,7 +297,7 @@ class ErrorClassesTest(unittest.TestCase):
                             self.assertIs(type(value), float)
 
     def test_readme_errors_section(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         headings = [line for line in lines if line.startswith("## ")]
         self.assertEqual(headings.count("## Errors"), 1)
         self.assertEqual(headings[headings.index("## Timeouts") + 1], "## Errors")

@@ -1,5 +1,5 @@
-"""Tests of the reasoning levels the plugin declares to Hermes: native_provider.offered_levels, and the README
-sentences on the levels, on the automated tests and on stock mode's tool calls. Standard library only: no Hermes,
+"""Tests of the reasoning levels the plugin declares to Hermes: native_provider.offered_levels, and the
+sentences of docs/reference.md on the levels, on the automated tests and on stock mode's tool calls. Standard library only: no Hermes,
 no Vibe."""
 import copy
 import importlib.util
@@ -111,8 +111,9 @@ README_LEVELS = (
 README_STATUS = (
     "- Tested on macOS with Hermes Agent 1.0.7 and Mistral Vibe 3.2.7. The automated tests, which run against a local "
     "fake Mistral server, have passed on macOS and, in the GitHub Actions workflow, on Ubuntu. A real turn against "
-    "Mistral was tried on macOS alone. Vibe 3.2.8 and 3.2.9 were tested against the local fake Mistral server on "
-    "macOS, not with a Mistral account. Not tested on Windows.")
+    "Mistral was tried on macOS alone. Vibe 3.2.9 was also tried with a Mistral account, on macOS with Hermes Agent "
+    "1.1.1; Vibe 3.2.8 was tested against the local fake Mistral server on macOS, not with a Mistral account. Not "
+    "tested on Windows.")
 README_STOCK = (
     "Vibe still offers its own tools to the model there, but its own approval policy refuses each of their calls "
     "without sending Hermes a permission request, so none of them runs, and the model may spend requests on them.")
@@ -236,7 +237,7 @@ class OfferedLevelsTest(unittest.TestCase):
 
 class ReadmeLevelsTest(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         self.lines = self.text.split("\n")
 
     def test_fork_bullet(self):
@@ -247,10 +248,10 @@ class ReadmeLevelsTest(unittest.TestCase):
     def test_levels_paragraph(self):
         self.assertEqual(self.text.count(README_LEVELS), 1)
         index = self.lines.index(README_LEVELS)
-        self.assertTrue(self.lines[index - 2].startswith("Hermes uses a context window for the seven models"))
-        self.assertEqual(self.lines[index - 1], "")
+        self.assertTrue(self.lines[index - 4].startswith("Hermes uses a context window for the seven models"))
+        self.assertEqual(self.lines[index - 3:index], ["", "### Reasoning levels", ""])
         self.assertEqual(self.lines[index + 1], "")
-        self.assertEqual(self.lines[index + 2], "## Diagnose")
+        self.assertEqual(self.lines[index + 2], "## Images")
 
     def test_status_bullet(self):
         self.assertEqual(self.text.count(README_STATUS), 1)

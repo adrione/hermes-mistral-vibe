@@ -125,7 +125,7 @@ class NativeFlagTest(unittest.TestCase):
         self.assertEqual(run.argv, ["vibe-acp", "--hermes-native"])
 
     def test_readme_fallback_paragraph(self):
-        text = (Path(__file__).resolve().parent / "README.md").read_text(encoding="utf-8")
+        text = (Path(__file__).resolve().parent / "docs" / "reference.md").read_text(encoding="utf-8")
         blocks = [block for block in text.split("\n\n") if "To fall back" in block]
         self.assertEqual(len(blocks), 1)
         block = blocks[0].lower()

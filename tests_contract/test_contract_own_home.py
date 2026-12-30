@@ -158,7 +158,7 @@ class OwnHomeContractTest(OwnHomeContractCase):
 
 class MigrationContractTest(OwnHomeContractCase):
     """C4 (A1, B2): the installs measured by the preparation (MR:migration S1 to S7, plus S8), on the real wheel; S6,
-    a uv tool Vibe, uses the two variables the README gives it, and without them it is refused."""
+    a uv tool Vibe, uses the two variables docs/reference.md gives it, and without them it is refused."""
 
     def test_installs(self):
         data = self.data

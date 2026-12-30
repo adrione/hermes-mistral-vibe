@@ -1,4 +1,4 @@
-"""r12 tests R1 to R5: offered_models (brief K1), its limit, and the README paragraphs (K8)."""
+"""r12 tests R1 to R5: offered_models (brief K1), its limit, and the paragraphs of docs/reference.md (K8)."""
 import copy
 import importlib.util
 import unittest
@@ -326,20 +326,21 @@ class OfferedModelsTest(unittest.TestCase):
         self.assertEqual(native._MODEL_NAME.pattern, "[A-Za-z0-9._:/-]{1,80}")
 
     def test_readme_lists_discovered_models(self):
-        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         lines = text.split("\n")
         # Positions count from "## Install": the section "## About this fork" comes before it.
         lines = lines[lines.index("## Install") - 4:]
-        self.assertEqual(lines[22], LINE_23)
-        self.assertEqual(lines[23], "")
-        self.assertEqual(lines[24], PARAGRAPH_25)
-        self.assertEqual(lines[25], "")
-        self.assertEqual(lines[26], PARAGRAPH_27)
+        self.assertEqual(lines[24:26], ["### Models", ""])
+        self.assertEqual(lines[26], LINE_23)
         self.assertEqual(lines[27], "")
-        headings_before = [line for line in lines[:22] if line.startswith("## ")]
+        self.assertEqual(lines[28], PARAGRAPH_25)
+        self.assertEqual(lines[29:32], ["", "### Context windows", ""])
+        self.assertEqual(lines[32], PARAGRAPH_27)
+        self.assertEqual(lines[33], "")
+        headings_before = [line for line in lines[:26] if line.startswith("## ")]
         self.assertEqual(headings_before[-1:], ["## Install"])
-        headings_after = [line for line in lines[27:] if line.startswith("## ")]
-        self.assertEqual(headings_after[:1], ["## Diagnose"])
+        headings_after = [line for line in lines[33:] if line.startswith("## ")]
+        self.assertEqual(headings_after[:2], ["## Images", "## Diagnose"])
         self.assertEqual(text.count(PARAGRAPH_25), 1)
         self.assertEqual(text.count(PARAGRAPH_27), 1)
 

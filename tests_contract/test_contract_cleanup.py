@@ -1,6 +1,7 @@
 """Tests T2 to T4 (brief C2 to C4): the contract tests start each launcher in a process group of its own, end that
 whole group, then remove their folder with vibe_process.remove, which also empties the read-only folders Vibe 3.2.7
-makes; the texts that still named Vibe 2.24.5 or a removed start; the README's sentences on the nightly job.
+makes; the texts that still named Vibe 2.24.5 or a removed start; the sentences of docs/reference.md on the
+nightly job.
 
 T2 (a) runs the real launcher and the real Vibe 3.2.7 wheel against the local fake, like test_contract_wire.py; the
 other process tests start /bin/sh and /bin/sleep only, in groups of their own. A test signals only processes it
@@ -481,7 +482,7 @@ class LauncherStartsTest(unittest.TestCase):
 
 
 class TextsTest(unittest.TestCase):
-    """T4: the four texts of C4, and the README's two new sentences of C2."""
+    """T4: the four texts of C4, and the two sentences of docs/reference.md on the nightly job (C2)."""
 
     def test_docstrings(self):
         wheel = ast.parse((ROOT / "tests_vibe" / "test_doctor_live_wheel.py").read_text(encoding="utf-8"))
@@ -494,7 +495,7 @@ class TextsTest(unittest.TestCase):
         self.assertNotIn("2.24.5", module_docstring("tests_contract/fake_mistral.py"))
 
     def test_readme_nightly_sentences(self):
-        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         for sentence in NIGHTLY_SENTENCES:
             with self.subTest(sentence=sentence[:40]):
                 self.assertEqual(text.count(sentence), 1)

@@ -1,5 +1,5 @@
 """Tests F1 to F4 (brief B2 and C3): every refusal to start Vibe in turn mode exits 78 with one line on stderr, the
-report modes keep exit 1, no uv tool is ever looked at, and the README says so.
+report modes keep exit 1, no uv tool is ever looked at, and docs/reference.md says so.
 
 The launcher runs with fake `mistral-vibe/bin/python` scripts that leave a mark when they run and a fake `uv` that
 leaves a mark when called; vibe_session_model.py runs as a script under this Python with `-I -S` (no site-packages,
@@ -195,14 +195,14 @@ class SessionModelRefusalTest(StartFailureCase):
 
 class ReadmeStartFailureTest(unittest.TestCase):
     def section(self, heading):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         start = lines.index(heading)
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
         return lines[start:end]
 
     def test_readme(self):
         """F4 (B2, C3): the Errors bullet and the uv tool paragraph, each exactly once, in their sections."""
-        text = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         for heading, line in (("## Errors", ERRORS_BULLET), ("## Install", UV_PARAGRAPH)):
             with self.subTest(heading=heading):
                 self.assertEqual(text.count(line), 1)

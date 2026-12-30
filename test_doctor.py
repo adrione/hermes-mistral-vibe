@@ -328,7 +328,7 @@ class DoctorFilesTest(unittest.TestCase):
             self.assertIn(name.split(".")[0], sys.stdlib_module_names)
 
     def test_readme_diagnose_and_install(self):
-        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").splitlines()
         headings = [line for line in lines if line.startswith("## ")]
         self.assertEqual(headings.count("## Diagnose"), 1)
         self.assertEqual(headings.count("## Install"), 1)

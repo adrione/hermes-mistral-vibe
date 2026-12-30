@@ -1,4 +1,5 @@
-"""r9: one usage line per successful native call in Hermes' log, and the README billing protocol (criteria 1 to 4).
+"""r9: one usage line per successful native call in Hermes' log, and the billing protocol of
+docs/reference.md (criteria 1 to 4).
 
 The fakes are the `TimeoutsTest.warm_fakes` setup of test_stream_timeouts.py (warm pool) and the T8 `ACPBase` (one-shot
 `_session`), copied; they answer through `UsageBase.respond`. Every text a call carries holds a marker that must never
@@ -706,7 +707,7 @@ class StandaloneLoadTest(unittest.TestCase):
 
 class ReadmeTest(unittest.TestCase):
     def test_readme_billing_protocol(self):
-        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         lines = text.split("\n")
         start = lines.index(BILLING)
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))

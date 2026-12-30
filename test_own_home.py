@@ -516,8 +516,8 @@ class PluginDefaultTest(OwnHomeCase):
 
 class MigrationTest(OwnHomeCase):
     """A7: the installs measured by the preparation (MR:migration S1 to S7, plus S8), with fake Pythons: the two
-    `check` lines of --doctor and the VIBE_HOME Vibe gets in a turn. S6, a uv tool Vibe, uses the two variables the
-    README gives it (B2). The real wheel's sign-in answer for the same installs is in
+    `check` lines of --doctor and the VIBE_HOME Vibe gets in a turn. S6, a uv tool Vibe, uses the two variables
+    docs/reference.md gives it (B2). The real wheel's sign-in answer for the same installs is in
     tests_contract/test_contract_own_home.py."""
 
     def layout(self):
@@ -616,11 +616,11 @@ SIGN_IN_FLOW = (
 
 
 class ReadmeOwnHomeTest(unittest.TestCase):
-    """A2: the README's Install paragraph and the sign-in flow sentence, exactly (the About bullet, the Diagnose
+    """A2: the Install paragraph of docs/reference.md and the sign-in flow sentence, exactly (the About bullet, the Diagnose
     section and the Billing section have their own exact tests)."""
 
     def setUp(self):
-        self.lines = (ROOT / "README.md").read_text(encoding="utf-8").split("\n")
+        self.lines = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8").split("\n")
 
     def section(self, heading):
         start = self.lines.index(heading)

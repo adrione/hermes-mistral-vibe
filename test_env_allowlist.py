@@ -344,7 +344,7 @@ class EnvAllowlistTest(unittest.TestCase):
                     self.assertEqual(run.env, EXPECTED)
 
     def test_readme_first_security_bullet(self):
-        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
         self.assertNotIn("The process does not inherit a Hermes `MISTRAL_API_KEY`.", text)
         lines = text.splitlines()
         start = lines.index("## Security, privacy and compatibility")
